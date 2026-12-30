@@ -241,6 +241,43 @@ try {
     assert.equal(original.states.disabledOpacity, 0.85);
     await click('Save to library');
     await btn('Apply Demo 05').waitFor();
+    await p.getByLabel('Theme name').fill('Second');
+    await click('Save to library');
+    await p.getByLabel('Theme name').fill('Draft');
+    const [backup] = await Promise.all([p.waitForEvent('download'), click('Export library')]);
+    const buffer = await readFile(await backup.path());
+    const archive = JSON.parse(buffer);
+    assert.deepEqual(
+      archive.themes.map((t) => t.name),
+      ['Demo 05', 'Second'],
+    );
+    assert.equal(archive.draft.name, 'Draft');
+    p.once('dialog', (d) => d.accept());
+    await click('Delete Second');
+    await click('Apply Indigo');
+    const libraryFile = async (bytes) => {
+      const [chooser] = await Promise.all([p.waitForEvent('filechooser'), click('Import library')]);
+      await chooser.setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: bytes });
+    };
+    await libraryFile(Buffer.from('{}'));
+    await p.getByText(/Library import failed/).waitFor();
+    await libraryFile(buffer);
+    await p.getByText(/2 themes · 1 matching names/).waitFor();
+    await fits();
+    await click('Merge library');
+    await p.getByText('Imported: 1 · Skipped: 1').waitFor();
+    assert.equal((await save()).name, 'Indigo');
+    await libraryFile(buffer);
+    await p.getByText(/2 themes · 2 matching names/).waitFor();
+    assert(await btn('Merge library').isDisabled());
+    await p.getByLabel('Replace matching themes').check();
+    await p.getByLabel(/Restore draft/).check();
+    p.once('dialog', (d) => d.accept());
+    await click('Merge library');
+    await p.reload();
+    await click('Theme');
+    assert.deepEqual(await save(), archive.draft);
+    await click('Apply Demo 05');
     await p.reload();
     await click('Theme');
     assert.deepEqual(await save(), original);

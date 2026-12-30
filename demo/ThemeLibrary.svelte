@@ -1,6 +1,11 @@
 <script lang="ts">
   import {
     Button,
+    parseThemeArchive,
+    serializeThemeArchive,
+    maxArchiveBytes,
+    themeKey,
+    type ThemeArchive,
     createTheme,
     parseTheme,
     serializeTheme,
@@ -21,6 +26,76 @@
   let saved = $state<Theme[]>([]);
   let warning = $state('');
   let status = $state('');
+  let picker: HTMLInputElement;
+  let pending = $state<ThemeArchive | null>(null);
+  let replace = $state(false);
+  let restoreDraft = $state(false);
+  let busy = $state(false);
+  const conflicts = $derived.by(() => {
+    const existing = new Set(saved.map((t) => themeKey(t.name)));
+    return pending?.themes.filter((t) => existing.has(themeKey(t.name))) ?? [];
+  });
+  function backup() {
+    if (!store) return;
+    try {
+      const { themes, skipped } = store.list();
+      if (
+        skipped &&
+        !confirm('Skip ' + skipped + ' unreadable entries and export the remaining themes?')
+      )
+        return;
+      const json = serializeThemeArchive(themes, theme);
+      const link = document.createElement('a');
+      link.download = 'commonui.library.json';
+      link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      status = 'Exported ' + themes.length + ' saved themes and draft. Skipped: ' + skipped;
+    } catch (error) {
+      status = 'Library export failed. ' + String(error);
+    }
+  }
+  async function preview() {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    busy = true;
+    status = '';
+    pending = null;
+    replace = false;
+    restoreDraft = false;
+    try {
+      if (file.size > maxArchiveBytes) throw Error('Library exceeds 16 MiB');
+      const archive = parseThemeArchive(
+        new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()),
+      );
+      if (archive.themes.some((t) => presets.some((p) => themeKey(p.name) === themeKey(t.name))))
+        throw Error('Preset names are reserved');
+      refresh();
+      pending = archive;
+    } catch (error) {
+      status = 'Library import failed. ' + String(error);
+    } finally {
+      busy = false;
+    }
+  }
+  function merge() {
+    if (!store || !pending) return;
+    if (
+      (replace || restoreDraft) &&
+      !confirm('Replace the selected local data with the imported copies?')
+    )
+      return;
+    try {
+      const result = store.importArchive(pending, { replace, restoreDraft });
+      if (restoreDraft && pending.draft) apply(parseTheme(serializeTheme(pending.draft)));
+      status = 'Imported: ' + result.imported + ' · Skipped: ' + result.skipped;
+      pending = null;
+    } catch (error) {
+      status = 'Library import failed. ' + String(error);
+    }
+    refresh();
+  }
   function refresh() {
     if (!store) return;
     try {
@@ -35,7 +110,7 @@
   function save() {
     if (!store) return;
     status = '';
-    if (presets.some((t) => t.name.toLowerCase() === theme.name.trim().toLowerCase())) {
+    if (presets.some((t) => themeKey(t.name) === themeKey(theme.name))) {
       status = 'Choose a new theme name to save a copy of a preset.';
       return;
     }
@@ -67,9 +142,53 @@
 <section aria-label="Theme library">
   <header>
     <h2>Theme library</h2>
-    <Button disabled={!store} onclick={save}>Save to library</Button>
+    <div class="actions">
+      <input
+        hidden
+        type="file"
+        aria-label="Library JSON"
+        accept=".json,application/json"
+        bind:this={picker}
+        onchange={preview}
+      />
+      <Button variant="secondary" disabled={!store || busy} onclick={() => picker.click()}
+        >Import library</Button
+      >
+      <Button variant="secondary" disabled={!store} onclick={backup}>Export library</Button>
+      <Button disabled={!store} onclick={save}>Save to library</Button>
+    </div>
   </header>
   <p>Apply replaces the draft. Save a named copy first to keep it.</p>
+  {#if pending}
+    <div class="preview">
+      <strong
+        >Library preview · {pending.themes.length} themes · {conflicts.length} matching names</strong
+      >
+      <p>{pending.themes.map((t) => t.name).join(' · ')}</p>
+      {#if conflicts.length}
+        <label><input type="checkbox" bind:checked={replace} /> Replace matching themes</label>
+        <p>{conflicts.map((t) => t.name).join(' · ')}</p>
+      {/if}
+      {#if pending.draft}<label
+          ><input type="checkbox" bind:checked={restoreDraft} /> Restore draft · {pending.draft
+            .name}</label
+        >{/if}
+      <div class="actions">
+        <Button
+          onclick={merge}
+          disabled={!restoreDraft && !replace && pending.themes.length === conflicts.length}
+          >Merge library</Button
+        >
+        <Button
+          variant="secondary"
+          onclick={() => {
+            pending = null;
+            status = '';
+          }}>Cancel import</Button
+        >
+      </div>
+    </div>
+  {/if}
   <div class="grid">
     {#each [...presets, ...saved] as item, i}
       <div class="card">
@@ -111,6 +230,20 @@
     display: grid;
     gap: 0.7rem;
     margin-bottom: 1rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .preview {
+    display: grid;
+    gap: 0.6rem;
+    background: var(--cui-surface);
+    padding: 1rem;
+    border: 1px solid var(--cui-border);
+    border-radius: var(--cui-radius);
+    overflow-wrap: anywhere;
   }
   header {
     display: flex;

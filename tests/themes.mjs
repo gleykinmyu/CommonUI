@@ -37,6 +37,45 @@ try {
   probe.states.hoverOpacity = 0.5;
   assert.equal(report()[1].background, '#7f7f7f');
   console.log('PASS contrast calculations');
+  const { parseThemeArchive, serializeThemeArchive } = await server.ssrLoadModule(
+    '/src/lib/themeArchive.ts',
+  );
+  const { createThemeStorage } = await server.ssrLoadModule('/src/lib/themeStorage.ts');
+  const archive = parseThemeArchive(serializeThemeArchive([base, alt], base));
+  assert.deepEqual(archive.themes, [base, alt]);
+  assert.deepEqual(archive.draft, base);
+  for (const bad of [
+    null,
+    base,
+    { ...archive, version: 2 },
+    { ...archive, draft: {} },
+    { ...archive, themes: [base, {}] },
+    { ...archive, themes: [base, { ...base, name: ' INDIGO ' }] },
+  ]) {
+    assert.throws(() => parseThemeArchive(JSON.stringify(bad)));
+  }
+  const data = new Map();
+  let writes = Infinity;
+  const storage = createThemeStorage({
+    getItem: (k) => data.get(k) ?? null,
+    removeItem: (k) => data.delete(k),
+    setItem: (k, v) => {
+      if (--writes === 0) throw Error('quota');
+      data.set(k, v);
+    },
+  });
+  storage.save({ ...base, mode: 'dark' });
+  storage.writeDraft(alt);
+  const before = new Map(data);
+  writes = 3;
+  assert.throws(
+    () => storage.importArchive(archive, { replace: true, restoreDraft: true }),
+    /quota/,
+  );
+  assert.deepEqual(data, before);
+  assert.deepEqual(storage.importArchive(archive), { imported: 1, skipped: 1 });
+  assert.deepEqual(storage.readDraft(), alt);
+  console.log('PASS archive validation, merge and rollback');
   let count = 0;
   function verify(obj, expected) {
     assert.equal(check(obj), expected, JSON.stringify(check.errors));

@@ -196,7 +196,7 @@
           </button>
         {/each}
       </nav>
-      <p>v0.6.0 · Svelte 5</p>
+      <p>v0.7.0 · Svelte 5</p>
     </aside>
     <main>
       <div class="heading">

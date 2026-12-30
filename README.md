@@ -241,6 +241,44 @@ Names are trimmed, NFC-normalized and lowercased for lookup. A collision returns
 `remove(name)` deletes one snapshot. Unreadable snapshots contribute to
 `skipped` while valid entries remain available.
 
+### Back up a library and upgrade
+
+**Export library** downloads `commonui.library.json` with all readable named
+snapshots and the current draft. Built-in presets ship with the playground.
+Export requires a valid draft. Unreadable entries are reported before export.
+
+**Import library** previews names and conflicts. **Merge library** adds new
+names and keeps existing snapshots by default. Opt in separately to replace
+matching names or restore the draft. Unrelated local themes stay in place.
+The editor rejects reserved preset names, duplicates and invalid archives before
+writing. If a write fails, the importer attempts to undo completed writes.
+Avoid simultaneous edits in other tabs during a restore.
+
+```ts
+import { parseThemeArchive, serializeThemeArchive } from '@gleykinmyu/common-ui';
+
+const { themes: snapshots, skipped: unreadable } = library.list();
+if (unreadable) throw Error('Check unreadable entries before backup');
+const backup = serializeThemeArchive(snapshots, library.readDraft());
+const result = library.importArchive(parseThemeArchive(backup));
+```
+
+The UTF-8 archive limit is 16 MiB. Format `commonui.theme-library` version 1
+contains `themes` (an array of v1 themes) and `draft` (a v1 theme or null).
+The options `replace` and `restoreDraft` default to false.
+
+Keep the storage namespace stable across releases. The demo retains
+`commonui.demo.v1` from 0.6.0. The suffix tracks the storage format.
+Keep the same browser profile and web origin (scheme, host and port).
+For standalone use, update the same file in place, e.g. `CommonUI.html`.
+Browser storage for file URLs is implementation-dependent. Back up before
+moving or renaming a file, switching browsers or clearing site data.
+For a future incompatible format, migrate into a new namespace, validate the
+new data and keep the original entries available for rollback.
+
+After building the demo, run `node tests/upgrade.mjs path/to/previous.html`
+to verify an in-place update using temporary copies and an isolated browser.
+
 ### Contrast
 
 Expand **Contrast** to inspect both palettes. The report checks surface, muted,
