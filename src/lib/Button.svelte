@@ -21,7 +21,7 @@
     align-items: center;
     justify-content: center;
     gap: .55em;
-    min-height: 2.5rem;
+    min-height: var(--cui-height, 2.5rem);
     padding: .55em 1em;
     border: 1px solid transparent;
     border-radius: var(--cui-radius, .55rem);

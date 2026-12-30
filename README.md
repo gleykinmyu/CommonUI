@@ -3,6 +3,13 @@
 Small Svelte 5 components with TypeScript props, scoped styles and CSS custom properties.
 The library exports Svelte source and has no runtime dependencies beyond Svelte.
 
+## Try the playground
+
+Run `npm ci` and `npm run demo`, then open `dist/demo/index.html` directly.
+The single file contains all seven examples. It needs no server or network.
+Use `npx vite` for interactive development. The examples use synthetic data.
+The player simulates a clock and the connection example simulates responses.
+
 ## Use from GitHub
 
 In a Svelte 5 project with the Svelte Vite plugin, install from GitHub.
@@ -66,6 +73,67 @@ Keep the editing value separate from the last saved value. A pointer drag can ge
 For tabs and selectors use unique string keys and an enabled initial selection.
 Tabs display the first enabled item if the current key is unavailable. This fallback
 does not change the parent value or emit an event.
+
+## File browser
+
+Provide a stable listing function. It receives a folder ID (`null` at the root)
+and an AbortSignal. Return an array of entries, synchronously or asynchronously.
+Each entry needs a stable string ID, a name and a kind of `file` or `folder`.
+Optional metadata includes size in bytes, a modification time in epoch milliseconds
+and MIME type. Use unique IDs even when names repeat.
+
+```svelte
+<script lang="ts">
+  import { FileBrowser, localFiles } from '@gleykinmyu/common-ui';
+
+  let source = $state.raw(localFiles([]));
+  let opened = $state('');
+</script>
+
+<input type="file" multiple onchange={event => {
+  source = localFiles(event.currentTarget.files ?? []);
+  opened = '';
+}} />
+
+<FileBrowser list={source.list} multiple pageSize={40}
+  onopen={entry => opened = source.getFile(entry.id)?.name ?? ''} />
+<p>{opened}</p>
+```
+
+- Use `webkitdirectory` on the input for folder selection in supporting browsers.
+  The adapter indexes relative paths and keeps references to the chosen files.
+  Empty folders cannot be reconstructed from a FileList. Select again to see disk changes.
+- `list` can also wrap a host's storage API. Switching readers resets navigation.
+  Replaced reads are aborted and late results ignored. Failed reads offer retry.
+  The reader supplies one complete directory. Search, natural sorting, filtering
+  and paging happen locally. Only the current page renders.
+- Use `bind:view` for list/grid, `root` for the root caption and `labels` for translations.
+  Back/forward history retains up to 100 locations. Files trigger `onopen`.
+  In multiple mode checkboxes control `onselect`. Selection survives filtering and paging,
+  including hidden entries. Navigation and refresh clear it.
+- The optional `actions(selected, folderId, refresh)` snippet lets the host implement
+  custom commands. Check permissions in the storage service. Call refresh after success.
+  See [the example](demo/Files.svelte) for in-memory create, rename and confirmed delete.
+  These actions are unavailable for local files. The demo can preview text (first 16 KiB)
+  and selected raster image formats without uploading content.
+
+## Composed controls
+
+| Export | Contract |
+| --- | --- |
+| MediaTransport | Controlled play state, position and duration in seconds, volume 0–100. Provide `onplay`, `onseek`, `onvolume` and optional previous/next actions. The host owns playback. |
+| ReorderList | Supply immutable `items`, `keyOf`, a child snippet and `onchange`. Drag a row or use its move buttons to receive a reordered copy. |
+| DataTable | Supply `rows`, unique `keyOf`, and columns with `id`, `label`, `read(row)`. Search, sort and paginate client-side. Optional `cell(row, columnId)` customizes rendering. |
+| ConnectionPanel | Render offline, connecting, online or error from the host. Pass diagnostic `details`, `onconnect` and `ondisconnect`. |
+| RequestButton | Pass `request(signal)` returning a promise that resolves on confirmation. One pending request at a time. Timeout defaults to 10000 ms. Disabling or removing the button aborts a pending request. The host must respect cancellation. A timeout does not undo remote work. |
+| ItemTree | Nested labelled items with unique IDs, `bind:value` for selection and `bind:expanded` for expanded IDs. |
+| PropertyInspector | Supply a title and keyed text, number, boolean or select properties. Handle `onchange(key,value)` to commit edits. Key the inspector by object ID when switching objects. |
+| createHistory | Bounded undo/redo for immutable snapshots. Use `value`, `commit`, `undo`, `redo`, `canUndo`, `canRedo`, `reset`. New edits discard redo. Default capacity is 50 edits. |
+| ThemeProvider | Wrap any subtree. Choose light, dark or auto mode, compact, regular or touch density, and optional `radius`, `accent`, `onAccent`. Uses CSS light-dark() and color-scheme. |
+
+See [the playground source](demo/App.svelte) for examples of all five groups.
+Use separate theme scopes when different parts of a page need different colors.
+The density variables `--cui-space` and `--cui-height` affect supporting controls.
 
 ## Theme
 

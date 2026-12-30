@@ -1,0 +1,478 @@
+<script lang="ts">
+  import { untrack, type Snippet } from 'svelte';
+  import { formatBytes, type DirectoryReader, type FileEntry } from './files.js';
+
+  type Props = {
+    list: DirectoryReader;
+    root?: string;
+    multiple?: boolean;
+    pageSize?: number;
+    view?: 'list' | 'grid';
+    onopen?: (entry: FileEntry) => void;
+    onselect?: (entries: FileEntry[]) => void;
+    actions?: Snippet<[FileEntry[], string | null, () => void]>;
+    labels?: Partial<typeof defaults>;
+  };
+  const defaults = {
+    back: 'Back',
+    forward: 'Forward',
+    up: 'Up',
+    refresh: 'Refresh',
+    search: 'Search folder',
+    sort: 'Sort by',
+    name: 'Name',
+    size: 'Size',
+    modified: 'Modified',
+    order: 'Reverse order',
+    list: 'List',
+    grid: 'Grid',
+    selected: 'selected',
+    all: 'Select page',
+    clear: 'Clear selection',
+    loading: 'Loading…',
+    error: 'Could not load folder',
+    empty: 'Empty folder',
+    missing: 'No results',
+    next: 'Next',
+    prev: 'Previous',
+    items: 'items',
+    select: 'Select',
+    directory: 'Folder',
+    folders: 'Folders',
+    files: 'Files',
+    filter: 'Show',
+    both: 'All types',
+  };
+  let {
+    list,
+    root = 'Files',
+    multiple = false,
+    pageSize = 50,
+    view = $bindable('list'),
+    onopen,
+    onselect,
+    actions,
+    labels,
+  }: Props = $props();
+  let t = $derived({ ...defaults, ...labels });
+  let path = $state.raw<FileEntry[]>([]);
+  let history = $state.raw<FileEntry[][]>([[]]);
+  let cursor = $state(0);
+  let folder = $derived(path.at(-1)?.id ?? null);
+  let entries = $state.raw<readonly FileEntry[]>([]);
+  let selection = $state.raw<FileEntry[]>([]);
+  let ids = $derived(new Set(selection.map((e) => e.id)));
+  let query = $state(''),
+    filter = $state('all'),
+    sort = $state('name');
+  let descending = $state(false),
+    page = $state(0),
+    revision = $state(0);
+  let busy = $state(true),
+    failed = $state(false);
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+  const count = $derived(Number.isFinite(pageSize) ? Math.max(1, Math.floor(pageSize)) : 50);
+  const sorted = $derived.by(() => {
+    const text = query.trim().toLocaleLowerCase();
+    return entries
+      .filter(
+        (e) => (filter === 'all' || e.kind === filter) && e.name.toLocaleLowerCase().includes(text),
+      )
+      .sort((a, b) => {
+        if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1;
+        const diff =
+          sort === 'size'
+            ? (a.size ?? -1) - (b.size ?? -1)
+            : sort === 'modified'
+              ? (a.modified ?? 0) - (b.modified ?? 0)
+              : 0;
+        return (descending ? -1 : 1) * (diff || collator.compare(a.name, b.name));
+      });
+  });
+  const pages = $derived(Math.max(1, Math.ceil(sorted.length / count)));
+  const index = $derived(Math.min(page, pages - 1));
+  const visible = $derived(sorted.slice(index * count, (index + 1) * count));
+  const all = $derived(visible.length > 0 && visible.every((e) => ids.has(e.id)));
+
+  function choose(next: FileEntry[]) {
+    selection = next;
+    onselect?.([...next]);
+  }
+  function reset() {
+    if (selection.length) choose([]);
+    page = 0;
+    entries = [];
+    busy = true;
+    failed = false;
+  }
+  function go(next: FileEntry[], at?: number) {
+    if (at === undefined) {
+      history = [...history.slice(0, cursor + 1), next].slice(-100);
+      cursor = history.length - 1;
+    } else cursor = at;
+    reset();
+    path = next;
+    query = '';
+    filter = 'all';
+    revision++;
+  }
+  function refresh() {
+    reset();
+    revision++;
+  }
+  function open(entry: FileEntry) {
+    if (entry.kind === 'folder') go([...path, entry]);
+    else {
+      if (!multiple) choose([entry]);
+      onopen?.(entry);
+    }
+  }
+  let previous: DirectoryReader | undefined;
+  $effect(() => {
+    const read = list;
+    if (previous && previous !== read) {
+      untrack(() => {
+        history = [[]];
+        go([], 0);
+      });
+    }
+    previous = read;
+    const target = folder;
+    revision;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    void (async () => {
+      try {
+        const result = await untrack(() => read(target, signal));
+        if (signal.aborted) return;
+        if (new Set(result.map((e) => e.id)).size !== result.length)
+          throw Error('Duplicate entry ID');
+        entries = result;
+      } catch {
+        if (!signal.aborted) failed = true;
+      } finally {
+        if (!signal.aborted) busy = false;
+      }
+    })();
+    return () => controller.abort();
+  });
+</script>
+
+<section aria-label={root}>
+  <div class="row">
+    <button
+      type="button"
+      aria-label={t.back}
+      disabled={!cursor}
+      onclick={() => go(history[cursor - 1], cursor - 1)}>←</button
+    >
+    <button
+      type="button"
+      aria-label={t.forward}
+      disabled={cursor === history.length - 1}
+      onclick={() => go(history[cursor + 1], cursor + 1)}>→</button
+    >
+    <button
+      type="button"
+      aria-label={t.up}
+      disabled={!path.length}
+      onclick={() => go(path.slice(0, -1))}>↑</button
+    >
+    <nav aria-label={root}>
+      <button type="button" onclick={() => go([])}>{root}</button>
+      {#each path as crumb, i}
+        <span>/</span><button type="button" onclick={() => go(path.slice(0, i + 1))}
+          >{crumb.name}</button
+        >
+      {/each}
+    </nav>
+    <button type="button" aria-label={t.refresh} onclick={refresh}>↻</button>
+  </div>
+  <div class="row controls">
+    <input
+      type="search"
+      aria-label={t.search}
+      placeholder={t.search}
+      bind:value={query}
+      oninput={() => (page = 0)}
+    />
+    <select aria-label={t.filter} bind:value={filter} onchange={() => (page = 0)}>
+      <option value="all">{t.both}</option><option value="folder">{t.folders}</option><option
+        value="file">{t.files}</option
+      >
+    </select>
+    <select aria-label={t.sort} bind:value={sort} onchange={() => (page = 0)}>
+      <option value="name">{t.name}</option><option value="size">{t.size}</option><option
+        value="modified">{t.modified}</option
+      >
+    </select>
+    <button
+      type="button"
+      aria-label={t.order}
+      aria-pressed={descending}
+      onclick={() => {
+        descending = !descending;
+        page = 0;
+      }}>{descending ? '↓' : '↑'}</button
+    >
+    <button
+      type="button"
+      aria-label={t.list}
+      aria-pressed={view === 'list'}
+      onclick={() => (view = 'list')}>☰</button
+    >
+    <button
+      type="button"
+      aria-label={t.grid}
+      aria-pressed={view === 'grid'}
+      onclick={() => (view = 'grid')}>▦</button
+    >
+  </div>
+  <div class="row meta">
+    {#if multiple}
+      <label
+        ><input
+          type="checkbox"
+          disabled={!visible.length}
+          checked={all}
+          indeterminate={!all && visible.some((e) => ids.has(e.id))}
+          onchange={() =>
+            choose(
+              all
+                ? selection.filter((e) => !visible.includes(e))
+                : [...selection, ...visible.filter((e) => !ids.has(e.id))],
+            )}
+        />{t.all}</label
+      >
+    {/if}
+    <span>{sorted.length} {t.items}</span>
+    {#if selection.length}<button type="button" aria-label={t.clear} onclick={() => choose([])}
+        >{selection.length} {t.selected} ×</button
+      >{/if}
+    {#if !busy && !failed}{@render actions?.(selection, folder, refresh)}{/if}
+  </div>
+  <div aria-busy={busy}>
+    {#if busy}<p role="status">{t.loading}</p>
+    {:else if failed}<p role="alert">
+        {t.error} <button type="button" onclick={refresh}>{t.refresh}</button>
+      </p>
+    {:else if !visible.length}<p role="status">{entries.length ? t.missing : t.empty}</p>
+    {:else}
+      <ul class={view}>
+        {#each visible as entry (entry.id)}
+          <li data-selected={ids.has(entry.id)}>
+            {#if multiple}<input
+                type="checkbox"
+                aria-label={t.select + ' ' + entry.name}
+                checked={ids.has(entry.id)}
+                onchange={() =>
+                  choose(
+                    ids.has(entry.id)
+                      ? selection.filter((e) => e.id !== entry.id)
+                      : [...selection, entry],
+                  )}
+              />{/if}
+            <button type="button" class="entry" title={entry.name} onclick={() => open(entry)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {#if entry.kind === 'folder'}<path
+                    fill="#d99721"
+                    d="M2 6Q2 4 4 4H10L13 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z"
+                  /><path fill="#ffc959" d="M2 9H22V18Q22 20 20 20H4Q2 20 2 18Z" />
+                {:else}<path fill="currentColor" opacity=".15" d="M5 2H14L20 8V22H5Z" /><path
+                    stroke="currentColor"
+                    fill="none"
+                    stroke-linejoin="round"
+                    stroke-width="1.5"
+                    d="M5 2H14L20 8V22H5ZM14 2V8H20M8 13H17M8 17H14"
+                  />{/if}
+              </svg>
+              <strong>{entry.name}</strong><small
+                >{entry.kind === 'folder' ? t.directory : formatBytes(entry.size)}</small
+              >
+              {#if view === 'list'}<small class="date"
+                  >{entry.modified != null && Number.isFinite(new Date(entry.modified).getTime())
+                    ? dates.format(entry.modified)
+                    : '—'}</small
+                >{/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
+  {#if pages > 1}<div class="row">
+      <button type="button" disabled={!index} onclick={() => (page = index - 1)}>{t.prev}</button>
+      {index + 1} / {pages}
+      <button type="button" disabled={index === pages - 1} onclick={() => (page = index + 1)}
+        >{t.next}</button
+      >
+    </div>{/if}
+</section>
+
+<style>
+  section {
+    container-type: inline-size;
+    color: var(--cui-text, #192132);
+  }
+  .row,
+  nav,
+  li,
+  label {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .row {
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+  nav {
+    flex: 1;
+    overflow: auto;
+  }
+  nav button {
+    border: none;
+    white-space: nowrap;
+    color: inherit;
+  }
+  button,
+  select,
+  input[type='search'] {
+    font: inherit;
+    color: inherit;
+    padding: 0.5em 0.68em;
+    background: var(--cui-surface, white);
+    border: 1px solid var(--cui-border, #cad2dd);
+    border-radius: var(--cui-radius, 0.55rem);
+    cursor: pointer;
+    min-height: var(--cui-height, 2.4rem);
+  }
+  input[type='search'] {
+    flex: 1 1 11rem;
+    min-width: 0;
+    cursor: text;
+  }
+  input[type='checkbox'] {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--cui-accent, #244dcc);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  button[aria-pressed='true'] {
+    background: var(--cui-accent, #244dcc);
+    color: var(--cui-on-accent, white);
+  }
+  button:enabled:hover {
+    box-shadow: inset 0 0 0 1px var(--cui-accent, #244dcc);
+  }
+  .meta {
+    font-size: 0.9em;
+    gap: 0.9rem;
+  }
+  .meta span {
+    margin-inline-end: auto;
+  }
+  ul {
+    list-style: none;
+    margin: 0 0 0.8rem;
+    padding: 0;
+  }
+  li {
+    padding: 0.2rem;
+    border-bottom: 1px solid var(--cui-border, #dce2ed);
+    min-width: 0;
+  }
+  li[data-selected='true'],
+  li:hover {
+    background: var(--cui-muted, #edf1f6);
+  }
+  .entry {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+    flex: 1;
+    text-align: start;
+    min-width: 0;
+    background: transparent;
+    border: none;
+  }
+  strong {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+    max-width: 100%;
+  }
+  svg {
+    width: 1.65rem;
+    flex: none;
+    color: var(--cui-accent, #244dcc);
+  }
+  small {
+    width: 6rem;
+    text-align: end;
+    opacity: 0.8;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+    gap: 0.6rem;
+  }
+  .grid li {
+    position: relative;
+    border: 1px solid var(--cui-border, #dce2ed);
+    border-radius: var(--cui-radius, 0.55rem);
+  }
+  .grid input {
+    position: absolute;
+    inset: 0.25rem auto auto 0.25rem;
+  }
+  .grid .entry {
+    flex-direction: column;
+    padding: 1.6rem 0.6rem 0.8rem;
+  }
+  .grid svg {
+    width: 2.6rem;
+  }
+  .grid small {
+    width: auto;
+  }
+  p {
+    text-align: center;
+    padding: 2rem;
+  }
+  @container (max-width:32rem) {
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(3, 2.15rem);
+      gap: 0.25rem;
+    }
+    .controls input {
+      grid-column: 1/-1;
+    }
+    .controls select,
+    .controls button {
+      min-width: 0;
+      padding: 0.38rem 0.22rem;
+      font-size: 0.86em;
+    }
+    .date {
+      display: none;
+    }
+    small {
+      width: auto;
+    }
+    .entry {
+      padding-inline: 0.25rem;
+      gap: 0.3rem;
+    }
+    input[type='search'] {
+      flex-basis: 100%;
+    }
+  }
+</style>

@@ -1,3 +1,17 @@
+export { default as ConnectionPanel } from './ConnectionPanel.svelte';
+export { default as RequestButton } from './RequestButton.svelte';
+export { default as FileBrowser } from './FileBrowser.svelte';
+export { default as ThemeProvider } from './ThemeProvider.svelte';
+export { default as DataTable } from './DataTable.svelte';
+export { default as ReorderList } from './ReorderList.svelte';
+export { default as MediaTransport } from './MediaTransport.svelte';
+export { default as ItemTree } from './ItemTree.svelte';
+export { default as PropertyInspector } from './PropertyInspector.svelte';
+export { localFiles, formatBytes } from './files.js';
+export { createHistory } from './history.svelte.js';
+export type { FileEntry, DirectoryReader } from './files.js';
+export type { TreeItem } from './ItemTree.svelte';
+export type { PropertySpec } from './PropertyInspector.svelte';
 export { default as Button } from './Button.svelte';
 export { default as ColorSwatches } from './ColorSwatches.svelte';
 export { default as ConfirmDialog } from './ConfirmDialog.svelte';

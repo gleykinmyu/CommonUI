@@ -29,7 +29,7 @@
     color: var(--cui-text, #192132);
     background: var(--cui-surface, white);
     padding: .5em .7em;
-    min-height: 2.5rem;
+    min-height: var(--cui-height, 2.5rem);
     border-radius: var(--cui-radius, .55rem);
     border: 1px solid var(--cui-border, #8794a7);
   }
