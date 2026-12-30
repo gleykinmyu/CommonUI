@@ -15,7 +15,24 @@
     type Palette,
   } from '@gleykinmyu/common-ui';
 
-  let { theme = $bindable() }: { theme: Theme } = $props();
+  import ThemeLibrary from './ThemeLibrary.svelte';
+  import Contrast from './Contrast.svelte';
+  import type { createThemeStorage } from '@gleykinmyu/common-ui';
+  let {
+    theme = $bindable(),
+    store,
+    saveStatus,
+  }: {
+    theme: Theme;
+    store: ReturnType<typeof createThemeStorage> | null;
+    saveStatus: string;
+  } = $props();
+  function apply(next: Theme) {
+    revision++;
+    theme = next;
+    side = next.mode === 'dark' ? 'dark' : 'light';
+    feedback('Applied ' + next.name);
+  }
   let picker: HTMLInputElement;
   let message = $state(''),
     invalid = $state(false),
@@ -126,9 +143,12 @@
     <Button onclick={save}>Export JSON</Button>
     <button class="reset" type="button" onclick={reset}>Reset theme</button>
   </div>
+  <span class="autosave" role="status">{saveStatus}</span>
   {#if message}<span role={invalid ? 'alert' : 'status'}>{message}</span>{/if}
 </section>
 
+<ThemeLibrary {theme} {store} {apply} />
+<Contrast {theme} />
 <div class="panels">
   <section class="panel">
     <h2>Appearance</h2>
@@ -303,6 +323,9 @@
   .file {
     margin-bottom: 1rem;
     justify-content: space-between;
+  }
+  .autosave {
+    font-size: 0.85em;
   }
   .file label {
     flex: 1 1 12rem;

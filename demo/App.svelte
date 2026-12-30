@@ -13,6 +13,8 @@
     PropertyInspector,
     SelectField,
     createTheme,
+    createThemeStorage,
+    validateTheme,
     type PropertySpec,
   } from '@gleykinmyu/common-ui';
   import ThemeEditor from './ThemeEditor.svelte';
@@ -29,7 +31,45 @@
     ['Basics', 'Controls & dialogs', 'M3 7h5M12 7h9M3 17h9M16 17h5M8 4v6h4V4ZM12 14v6h4v-6Z'],
   ];
   let active = $state(0);
-  let theme = $state(createTheme());
+  function openStore() {
+    try {
+      return createThemeStorage(window.localStorage, 'commonui.demo.v1');
+    } catch {
+      return null;
+    }
+  }
+  const store = openStore();
+  let saveStatus = $state('Autosave unavailable · export JSON to keep changes');
+  function restore() {
+    try {
+      const draft = store?.readDraft();
+      if (store) saveStatus = draft ? 'Draft restored' : 'Autosave on';
+      return draft ?? createTheme();
+    } catch {
+      saveStatus = 'Draft unreadable · edit to start a new draft';
+      return createTheme();
+    }
+  }
+  const initial = restore();
+  let theme = $state(initial);
+  let previous = JSON.stringify(initial);
+  $effect(() => {
+    const current = JSON.stringify(theme);
+    if (!store || current === previous) return;
+    previous = current;
+    try {
+      validateTheme(theme);
+    } catch {
+      saveStatus = 'Draft paused · enter a valid name';
+      return;
+    }
+    try {
+      store.writeDraft(theme);
+      saveStatus = 'Draft saved locally';
+    } catch {
+      saveStatus = 'Draft not saved · export JSON to keep changes';
+    }
+  });
   const options = (names: string[]) =>
     names.map((label) => ({ label, value: label.toLowerCase() }));
   let tracks = $state([
@@ -156,7 +196,7 @@
           </button>
         {/each}
       </nav>
-      <p>v0.5.0 · Svelte 5</p>
+      <p>v0.6.0 · Svelte 5</p>
     </aside>
     <main>
       <div class="heading">
@@ -285,7 +325,7 @@
           </section>
         </div>
       {:else if active === 5}
-        <ThemeEditor bind:theme />
+        <ThemeEditor bind:theme {store} {saveStatus} />
       {:else if active === 6}
         <section class="box"><Basics /></section>
       {/if}

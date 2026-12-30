@@ -239,8 +239,38 @@ try {
     assert.equal(original.typography.family, 'mono');
     assert.equal(original.mode, 'dark');
     assert.equal(original.states.disabledOpacity, 0.85);
+    await click('Save to library');
+    await btn('Apply Demo 05').waitFor();
     await p.reload();
     await click('Theme');
+    assert.deepEqual(await save(), original);
+    await click('Apply Lagoon');
+    assert.equal((await save()).name, 'Lagoon');
+    await click('Apply Demo 05');
+    assert.deepEqual(await save(), original);
+    await p.locator('summary').filter({ hasText: 'Contrast' }).click();
+    await p.getByRole('radio', { name: 'Day colors' }).check();
+    await p.getByLabel('Text', { exact: true }).fill('#ffffff');
+    const low = p.locator('details .failed').filter({ hasText: 'Surface' }).first();
+    await low.waitFor();
+    assert.match(await low.innerText(), /1.00:1/);
+    await fits();
+    if (process.env.PREVIEW)
+      await p.screenshot({ path: 'dist/contrast' + width + '.png', fullPage: true });
+    p.once('dialog', (d) => d.dismiss());
+    await click('Save to library');
+    await click('Apply Demo 05');
+    assert.deepEqual(await save(), original);
+    await p.getByLabel('Theme name').fill('DEMO 05');
+    p.once('dialog', (d) => d.accept());
+    await click('Save to library');
+    await btn('Apply DEMO 05').waitFor();
+    assert.equal(await btn('Apply Demo 05').count(), 0);
+    p.once('dialog', (d) => d.accept());
+    await click('Delete DEMO 05');
+    await btn('Apply DEMO 05').waitFor({ state: 'detached' });
+    assert.equal((await save()).name, 'DEMO 05');
+    await click('Reset theme');
     const load = async (buffer) => {
       const [picker] = await Promise.all([p.waitForEvent('filechooser'), click('Import JSON')]);
       await picker.setFiles({ name: 'demo.json', mimeType: 'application/json', buffer });
@@ -275,6 +305,41 @@ try {
     await fits();
     await click('Basics');
     await fits();
+    await p.evaluate(() => {
+      localStorage.setItem('commonui.demo.v1.draft', '{');
+      localStorage.setItem('commonui.demo.v1.theme.bad', '{');
+    });
+    await p.reload();
+    await click('Theme');
+    await p.getByText(/Draft unreadable/).waitFor();
+    await p.getByText(/Unreadable library entries/).waitFor();
+    await click('Apply Lagoon');
+    await p.getByLabel('Theme name').fill('');
+    await p.getByText(/Draft paused/).waitFor();
+    await p.reload();
+    await click('Theme');
+    assert.equal((await save()).name, 'Lagoon');
+    await p.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new Error('quota');
+      };
+    });
+    await p.reload();
+    await click('Theme');
+    await click('Apply Indigo');
+    await p.getByText(/Draft not saved/).waitFor();
+    await p.addInitScript(() =>
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw Error('blocked');
+        },
+      }),
+    );
+    await p.reload();
+    await click('Theme');
+    assert(await btn('Save to library').isDisabled());
+    await click('Apply Lagoon');
+    assert.equal((await save()).name, 'Lagoon');
     assert.deepEqual(errors, []);
     console.log('PASS offline playground', width);
     await p.close();

@@ -17,6 +17,26 @@ try {
   const base = createTheme();
   const alt = await json('demo/lagoon.theme.json');
   assert.deepEqual(base, await json('src/lib/indigo.theme.json'));
+  const { contrastRatio, checkThemeContrast } = await server.ssrLoadModule('/src/lib/contrast.ts');
+  assert.equal(contrastRatio('#ffffff', '#000000'), 21);
+  assert.equal(contrastRatio('#123456', '#123456'), 1);
+  assert.throws(() => contrastRatio('blue', '#ffffff'));
+  assert(contrastRatio('#777777', '#ffffff') < 4.5);
+  assert(contrastRatio('#ffffff', '#767676') > 4.5);
+  const probe = createTheme();
+  probe.light.focus = '#ffffff';
+  probe.dark.selected = probe.dark.selectedText = '#888888';
+  const report = () => checkThemeContrast(probe);
+  assert.equal(report().length, 28);
+  assert.equal(report().find((x) => x.label === 'Focus').pass, false);
+  const selected = () => report().find((x) => x.label === 'Selection' && x.side === 'dark');
+  assert.equal(selected().ratio, contrastRatio(probe.dark.accent, probe.dark.onAccent));
+  probe.dark.followAccent = false;
+  assert.equal(selected().pass, false);
+  probe.light.hover = '#000000';
+  probe.states.hoverOpacity = 0.5;
+  assert.equal(report()[1].background, '#7f7f7f');
+  console.log('PASS contrast calculations');
   let count = 0;
   function verify(obj, expected) {
     assert.equal(check(obj), expected, JSON.stringify(check.errors));

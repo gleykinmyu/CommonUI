@@ -1,6 +1,8 @@
 export { default as ConnectionPanel } from './ConnectionPanel.svelte';
 export { default as RequestButton } from './RequestButton.svelte';
 export { default as FileBrowser } from './FileBrowser.svelte';
+export { contrastRatio, checkThemeContrast } from './contrast.js';
+export { createThemeStorage } from './themeStorage.js';
 export { default as ThemeProvider } from './ThemeProvider.svelte';
 export { default as DataTable } from './DataTable.svelte';
 export { default as ReorderList } from './ReorderList.svelte';

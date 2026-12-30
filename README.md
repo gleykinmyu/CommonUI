@@ -172,7 +172,10 @@ The density variables `--cui-space` and `--cui-height` affect supporting control
 Open **Theme** in the playground. Try **Import JSON** with
 [Lagoon](demo/lagoon.theme.json), or edit [Indigo](src/lib/indigo.theme.json).
 Quick colors update both palettes. Day colors and Night colors edit them separately.
-Use **Export JSON** to save before reloading. **Reset theme** restores Indigo.
+The playground autosaves the last valid draft in local browser storage.
+**Reset theme** restores Indigo and keeps named snapshots. Use **Export JSON**
+to move a theme to another device, browser or local HTML file. Storage for
+local files can vary by browser and file path.
 Files are processed locally. Invalid imports leave the current theme intact.
 
 ```svelte
@@ -212,6 +215,45 @@ Extra fields and unsupported versions are rejected.
 - `layout` gives height, spacing and radius in pixels. Compact, regular and
   touch densities scale base font size, height and spacing by 0.875, 1 and 1.125.
   Check contrast in both modes before distributing a theme.
+
+### Local library and drafts
+
+Give the draft a unique name and choose **Save to library**. Selecting a card
+replaces the draft with a copy. Later edits leave the snapshot intact. Saving
+under the same name prompts before replacement. Deleting a snapshot keeps the
+draft. Indigo and Lagoon are read-only presets. Clearing browser data can remove
+both the draft and the library. If storage is unavailable, use JSON files.
+
+```ts
+import { createThemeStorage, createTheme } from '@gleykinmyu/common-ui';
+
+const library = createThemeStorage(window.localStorage, 'example.v1');
+const theme = library.readDraft() ?? createTheme();
+theme.name = 'Morning';
+library.writeDraft(theme);
+const added = library.save(theme);
+const { themes, skipped } = library.list();
+```
+
+Call these methods in the browser and handle storage and validation exceptions.
+Names are trimmed, NFC-normalized and lowercased for lookup. A collision returns
+`false` from `save`. Pass `true` as its second argument to explicitly replace.
+`remove(name)` deletes one snapshot. Unreadable snapshots contribute to
+`skipped` while valid entries remain available.
+
+### Contrast
+
+Expand **Contrast** to inspect both palettes. The report checks surface, muted,
+accent, selection, danger and focus, including hover and press overlays on
+button backgrounds. It follows the selection setting for each palette.
+The targets use [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+for normal text (4.5:1) and [non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+for focus against the surface (3:1). Check rendered components separately,
+especially custom backgrounds, provider overrides and focus placement.
+
+Use `contrastRatio('#ffffff', '#000000')` for a single pair or
+`checkThemeContrast(theme).filter(row => !row.pass)` for all failing pairs.
+The comparison uses unrounded ratios. Warnings never block saving or exporting.
 
 ## Interaction states
 
