@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Controls from './Controls.svelte';
   import { Button, SegmentedControl, StatusBadge } from '@gleykinmyu/common-ui';
 
   let busy = $state(false);
@@ -22,6 +23,7 @@
   </div>
   <StatusBadge label={busy ? 'Saving' : 'Ready'} tone={busy ? 'warning' : 'success'} announce />
 </form>
+<Controls />
 
 <style>
   form { font: 1rem system-ui; max-width: 36rem; margin: 10vh auto; }

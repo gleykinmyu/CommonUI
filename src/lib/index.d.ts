@@ -1,3 +1,14 @@
 export { default as Button } from './Button.svelte';
-export { default as StatusBadge } from './StatusBadge.svelte';
+export { default as ColorSwatches } from './ColorSwatches.svelte';
+export { default as ConfirmDialog } from './ConfirmDialog.svelte';
+export { default as Dialog } from './Dialog.svelte';
+export { default as Field } from './Field.svelte';
+export { default as LevelMeter } from './LevelMeter.svelte';
+export { default as Notice } from './Notice.svelte';
+export { default as NumberField } from './NumberField.svelte';
+export { default as RangeField } from './RangeField.svelte';
 export { default as SegmentedControl } from './SegmentedControl.svelte';
+export { default as SelectField } from './SelectField.svelte';
+export { default as StatusBadge } from './StatusBadge.svelte';
+export { default as Switch } from './Switch.svelte';
+export { default as Tabs } from './Tabs.svelte';

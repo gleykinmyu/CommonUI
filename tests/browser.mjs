@@ -1,3 +1,4 @@
+import { checkControls } from './controls.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
@@ -36,6 +37,7 @@ try {
     await button('Reset').click();
     assert(await button('Save').isEnabled());
     assert.equal(await status.textContent(), 'Ready');
+    await checkControls(page);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     await page.close();
