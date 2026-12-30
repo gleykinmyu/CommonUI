@@ -107,6 +107,11 @@ and MIME type. Use unique IDs even when names repeat.
   Replaced reads are aborted and late results ignored. Failed reads offer retry.
   The reader supplies one complete directory. Search, natural sorting, filtering
   and paging happen locally. Only the current page renders.
+Use `formatBytes(size)` for a compact display in B, KiB, MiB, GiB or TiB.
+Missing, negative and non-finite sizes display as an em dash.
+`FileBrowser.onselect` receives an array of entries, including an empty
+array when selection clears. `ItemTree.onselect` receives one tree item.
+
 ### Two modes, one directory reader
 
 | Mode | File click | Selection | Available commands |
@@ -252,6 +257,11 @@ binding for the live theme draft with `prepareThemeStorage` and `validateTheme`.
 <span role="status">{layout.status}</span>
 ```
 
+Primitive defaults infer mutable number, string or boolean values.
+For example, `bindSetting(adapter, 'volume', 50)` accepts 72. Use an explicit
+type such as `bindSetting<'auto' | 'manual'>(adapter, 'mode', 'auto')` to
+restrict assignments. Validate stored data independently of TypeScript.
+
 Read and edit `value` directly, including nested properties. Edits restart a
 350 ms timer by default. An invalid edit leaves the last valid snapshot queued.
 The default value is not written on startup. Pass null for in-memory editing
@@ -301,8 +311,11 @@ const { themes: saved } = await themes.list();
 ```
 
 Pass the same adapter to `createSettings` and `createThemeLibrary`. Reserve
-`draft`, `theme.*` and `themeSchema` for the library. Initial access records
-schema 1. The upgrade preserves canonical keys and moves valid noncanonical
+`draft`, `theme.*` and `themeSchema` for the library. Reads and exports of
+legacy themes work without writing metadata. The first successful write
+transaction records schema 1. The binding passes `'read'` or `'write'` as the
+second argument to `prepare`. Both phases reject unknown future versions.
+The upgrade preserves canonical keys and moves valid noncanonical
 names only when their destination is free. Unreadable and conflicting records
 are left untouched. Named saves and archive merges remain immediate. The asynchronous library also supports
 `readDraft`, `writeDraft`, `remove` and `importArchive`. One archive merge uses
@@ -378,7 +391,7 @@ const { themes, skipped } = library.list();
 ```
 
 Call these methods in the browser and handle storage and validation exceptions.
-Names are trimmed, NFC-normalized and lowercased for lookup. A collision returns
+`themeKey(name)` trims, NFC-normalizes and lowercases the name for lookup. A collision returns
 `false` from `save`. Pass `true` as its second argument to explicitly replace.
 `remove(name)` deletes one snapshot. Unreadable snapshots contribute to
 `skipped` while valid entries remain available.
@@ -405,7 +418,8 @@ const backup = serializeThemeArchive(snapshots, library.readDraft());
 const result = library.importArchive(parseThemeArchive(backup));
 ```
 
-The UTF-8 archive limit is 16 MiB. Format `commonui.theme-library` version 1
+The UTF-8 limits are `maxArchiveBytes` (16 MiB) for a library and
+`maxThemeBytes` (32 KiB) for an individual theme. Format `commonui.theme-library` version 1
 contains `themes` (an array of v1 themes) and `draft` (a v1 theme or null).
 The options `replace` and `restoreDraft` default to false.
 
@@ -486,6 +500,13 @@ Use Node.js 22.12+ and npm. Run `npm ci`, `npm run check` and `npm test`.
 Tests build the sample form and run it in a locally installed Edge browser.
 Set `BROWSER_CHANNEL=chrome` or `BROWSER_PATH` for a different Chromium executable.
 Run `npx vite` and open `/tests/index.html` to try the form.
+
+Before a release, run `npm run test:consumer`. It installs the local tarball
+in temporary projects with the minimum and development Svelte versions.
+It requires npm registry access or cached packages and checks strict TypeScript,
+Vite development and production builds, and persistence after a browser reload.
+Keep Svelte rune modules as `.svelte.js` with matching `.svelte.d.ts`
+declarations so Vite can optimize the installed package with its default settings.
 
 Keep contributions limited to reusable components, generic examples, documentation
 and tests. Use fictional data. Keep application screenshots, deployment details

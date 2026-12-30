@@ -40,13 +40,14 @@ try {
   await click('Theme');
   await page.getByRole('button', { name: 'Export library' }).waitFor();
   assert.equal(await page.getByLabel('Theme name').inputValue(), 'Work in progress');
-  const migrated = { ...before, 'commonui.demo.v1.themeSchema': '1' };
-  assert.deepEqual(await snapshot(), migrated);
+  assert.deepEqual(await snapshot(), before);
   await page.reload();
   await click('Theme');
-  assert.deepEqual(await snapshot(), migrated);
+  assert.deepEqual(await snapshot(), before);
   await click('Apply Earlier');
   assert.equal(await page.getByLabel('Theme name').inputValue(), 'Earlier');
+  await page.getByText('Draft saved locally').waitFor();
+  assert.equal((await snapshot())['commonui.demo.v1.themeSchema'], '1');
   console.log('PASS in-place upgrade, saved theme and draft');
 } finally {
   await browser.close();

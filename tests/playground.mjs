@@ -389,15 +389,33 @@ try {
     await p.reload();
     await click('Theme');
     assert.equal((await save()).name, 'Lagoon');
+    const legacy = await p.evaluate(() => {
+      localStorage.removeItem('commonui.demo.v1.themeSchema');
+      localStorage.removeItem('commonui.demo.v1.theme.bad');
+      return { ...localStorage };
+    });
     await p.addInitScript(() => {
+      window.blockedWrites = 0;
       Storage.prototype.setItem = () => {
+        window.blockedWrites++;
         throw new Error('quota');
       };
     });
     await p.reload();
     await click('Theme');
+    await p.getByText('Draft restored').waitFor();
+    const [legacyBackup] = await Promise.all([p.waitForEvent('download'), click('Export library')]);
+    const restored = JSON.parse(await readFile(await legacyBackup.path(), 'utf8'));
+    assert.equal(restored.draft.name, 'Lagoon');
+    assert.deepEqual(
+      restored.themes.map((t) => t.name),
+      ['Second'],
+    );
+    assert.equal(await p.evaluate(() => window.blockedWrites), 0);
     await click('Apply Indigo');
     await p.getByText(/Draft not saved/).waitFor();
+    assert.deepEqual(await p.evaluate(() => ({ ...localStorage })), legacy);
+    console.log('PASS legacy library export at quota', width);
     await p.addInitScript(() =>
       Object.defineProperty(window, 'localStorage', {
         get() {

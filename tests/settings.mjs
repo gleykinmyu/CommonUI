@@ -106,6 +106,10 @@ try {
     await settings.set('theme.Earlier', { ...createTheme(), name: 'Earlier' });
     const migrated = createThemeLibrary(adapter);
     assert.equal((await migrated.list()).themes[0].name, 'Earlier');
+    assert.equal(await settings.get('themeSchema'), undefined);
+    assert.equal((await settings.get('theme.Earlier')).name, 'Earlier');
+    await migrated.save({ ...createTheme(), name: 'New' });
+    await migrated.remove('New');
     assert.equal(await settings.get('theme.Earlier'), undefined);
     assert.equal(await settings.get('themeSchema'), 1);
     await migrated.remove('Earlier');

@@ -1,47 +1,37 @@
-import type { JsonValue, SettingsAdapter, SettingsView } from './settingsTypes.js';
-
+/** @import { SettingsAdapter, JsonValue } from './settingsTypes.js' */
+/** @import { Options, Status } from './bindSetting.svelte.js' */
 class SettingConflict extends Error {}
-type Options = {
-  delay?: number;
-  validate?: (value: unknown) => void;
-  prepare?: (view: SettingsView) => void;
-};
-type Status =
-  | 'offline'
-  | 'loading'
-  | 'ready'
-  | 'restored'
-  | 'unreadable'
-  | 'pending'
-  | 'saving'
-  | 'saved'
-  | 'invalid'
-  | 'error'
-  | 'conflict'
-  | 'blocked';
 
-// Create during Svelte component initialization. Keep the last valid snapshot
-// separate from the live proxy, which may be temporarily invalid while editing.
-export function bindSetting<T extends JsonValue>(
-  adapter: SettingsAdapter | null,
-  key: string,
-  initial: T,
-  options: Options = {},
-) {
+/**
+ * Create during Svelte initialization. Keep the last valid snapshot separate
+ * from the live proxy, which may be temporarily invalid while editing.
+ * @template {JsonValue} T
+ * @param {SettingsAdapter|null} adapter
+ * @param {string} key
+ * @param {T} initial
+ * @param {Options} [options]
+ */
+export function bindSetting(adapter, key, initial, options = {}) {
   const { delay = 350, prepare, validate } = options;
   if (!Number.isFinite(delay) || delay < 0) throw Error('Invalid save delay');
-  let value = $state<T>(initial);
-  let status = $state<Status>(adapter ? 'loading' : 'offline');
-  let error = $state.raw<unknown>();
+  let value = $state(initial);
+  /** @type {Status} */
+  let status = $state(adapter ? 'loading' : 'offline');
+  /** @type {unknown} */
+  let error = $state.raw();
   let last = JSON.stringify(initial);
-  let baseline: string | null = null;
-  let pending: T | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** @type {string | null} */
+  let baseline = null;
+  /** @type {T | undefined} */
+  let pending;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
   let revision = 0;
   let loading = !!adapter;
   let blocked = false;
   let invalid = false;
-  let active: Promise<void> | undefined;
+  /** @type {Promise<void> | undefined} */
+  let active;
 
   function capture() {
     if (!adapter || blocked) return;
@@ -83,7 +73,8 @@ export function bindSetting<T extends JsonValue>(
         error = undefined;
       }
     }
-    function fail(e: unknown) {
+    /** @param {unknown} e */
+    function fail(e) {
       if (token !== revision) return;
       pending = snapshot;
       error = e;
@@ -91,7 +82,7 @@ export function bindSetting<T extends JsonValue>(
     }
     try {
       const result = adapter.run((view) => {
-        prepare?.(view);
+        prepare?.(view, 'write');
         const current = view.raw(key);
         if (current === encoded) return;
         if (current !== baseline) throw new SettingConflict('Setting changed since loading');
@@ -104,7 +95,8 @@ export function bindSetting<T extends JsonValue>(
     }
     return active;
   }
-  function loaded(raw: string | null) {
+  /** @param {string | null} raw */
+  function loaded(raw) {
     baseline = raw;
     loading = false;
     capture();
@@ -128,17 +120,19 @@ export function bindSetting<T extends JsonValue>(
       status = 'unreadable';
     }
   }
-  function failed(e: unknown) {
+  /** @param {unknown} e */
+  function failed(e) {
     loading = false;
     blocked = true;
     status = 'blocked';
     error = e;
   }
-  let ready: Promise<void> = Promise.resolve();
+  /** @type {Promise<void>} */
+  let ready = Promise.resolve();
   if (adapter) {
     try {
       const data = adapter.run((view) => {
-        prepare?.(view);
+        prepare?.(view, 'read');
         return view.raw(key);
       });
       if (data instanceof Promise) ready = data.then(loaded, failed);
@@ -181,7 +175,7 @@ export function bindSetting<T extends JsonValue>(
     get value() {
       return value;
     },
-    set value(next: T) {
+    set value(next) {
       value = next;
     },
     get status() {

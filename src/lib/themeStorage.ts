@@ -7,7 +7,13 @@ type Options = { replace?: boolean; restoreDraft?: boolean };
 const draft = 'draft';
 const prefix = 'theme.';
 const key = (name: string) => prefix + themeKey(name);
-export function prepareThemeStorage(view: SettingsView) {
+export function prepareThemeStorage(view: SettingsView, phase: 'read' | 'write' = 'write') {
+  // A known legacy schema can be read and backed up even at the storage quota.
+  if (phase === 'read') {
+    const version = view.get('themeSchema');
+    if (version === undefined || version === 0 || version === 1) return;
+    throw Error('Unsupported settings version: themeSchema');
+  }
   migrateSettings(view, 'themeSchema', [
     (v) => {
       // Unversioned libraries already used draft and theme.*. Keep canonical records byte-for-byte.
@@ -30,7 +36,7 @@ export function prepareThemeStorage(view: SettingsView) {
   ]);
 }
 function operations(view: SettingsView) {
-  prepareThemeStorage(view);
+  prepareThemeStorage(view, 'read');
   function write(id: string, theme: Theme) {
     validateTheme(theme);
     view.set(id, theme);
@@ -41,17 +47,29 @@ function operations(view: SettingsView) {
       return value === null ? null : parseTheme(value);
     },
     writeDraft(theme: Theme) {
+      prepareThemeStorage(view);
       write(draft, theme);
     },
     list() {
       const themes: Theme[] = [];
       let skipped = 0;
+      const legacy = view.get('themeSchema') !== 1;
+      const seen = new Set<string>();
       for (const id of view.keys(prefix)) {
         const raw = view.raw(id);
         if (raw === null) continue;
         try {
           const theme = parseTheme(raw);
-          if (id !== key(theme.name)) throw Error('Name mismatch');
+          const target = key(theme.name);
+          if (
+            id !== target &&
+            (!legacy ||
+              key(id.slice(prefix.length)) !== target ||
+              view.raw(target) !== null ||
+              seen.has(target))
+          )
+            throw Error('Name mismatch');
+          seen.add(target);
           themes.push(theme);
         } catch {
           skipped++;
@@ -60,6 +78,7 @@ function operations(view: SettingsView) {
       return { themes: themes.sort((a, b) => a.name.localeCompare(b.name)), skipped };
     },
     save(theme: Theme, replace = false) {
+      prepareThemeStorage(view);
       const id = key(theme.name);
       if (!replace && view.raw(id) !== null) return false;
       write(id, theme);
@@ -67,6 +86,7 @@ function operations(view: SettingsView) {
     },
     importArchive(archive: ThemeArchive, { replace = false, restoreDraft = false }: Options = {}) {
       validateThemeArchive(archive);
+      prepareThemeStorage(view);
       let skipped = 0;
       for (const item of archive.themes) {
         if (!replace && view.raw(key(item.name)) !== null) {
@@ -79,6 +99,7 @@ function operations(view: SettingsView) {
       return { imported: archive.themes.length - skipped, skipped };
     },
     remove(name: string) {
+      prepareThemeStorage(view);
       view.remove(key(name));
     },
   };
