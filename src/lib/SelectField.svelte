@@ -17,7 +17,7 @@
 
 <Field {label} {hint} {error}>
   {#snippet children(id, description)}
-    <select {id} {name} {disabled} {required} bind:value
+    <select data-cui {id} {name} {disabled} {required} bind:value
       aria-describedby={description} aria-invalid={error ? 'true' : undefined}
       onchange={event => onchange?.(event.currentTarget.value)}>
       {#each options as option (option.value)}

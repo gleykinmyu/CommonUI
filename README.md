@@ -87,17 +87,17 @@ and MIME type. Use unique IDs even when names repeat.
   import { FileBrowser, localFiles } from '@gleykinmyu/common-ui';
 
   let source = $state.raw(localFiles([]));
-  let opened = $state('');
+  let opened = $state<string[]>([]);
 </script>
 
 <input type="file" multiple onchange={event => {
   source = localFiles(event.currentTarget.files ?? []);
-  opened = '';
+  opened = [];
 }} />
 
-<FileBrowser list={source.list} multiple pageSize={40}
-  onopen={entry => opened = source.getFile(entry.id)?.name ?? ''} />
-<p>{opened}</p>
+<FileBrowser mode="pick" list={source.list} multiple pageSize={40}
+  onconfirm={entries => opened = entries.map(e => e.name)} />
+<p>{opened.join(', ')}</p>
 ```
 
 - Use `webkitdirectory` on the input for folder selection in supporting browsers.
@@ -107,14 +107,46 @@ and MIME type. Use unique IDs even when names repeat.
   Replaced reads are aborted and late results ignored. Failed reads offer retry.
   The reader supplies one complete directory. Search, natural sorting, filtering
   and paging happen locally. Only the current page renders.
+### Two modes, one directory reader
+
+| Mode | File click | Selection | Available commands |
+| --- | --- | --- | --- |
+| `manage` | Calls `onopen(entry)` | No checkboxes | Host toolbar and row actions |
+| `pick` | Toggles a draft | One file or several with `multiple` | Open and optional Cancel |
+
+Folders navigate in either mode. The picker never renders management snippets
+or calls `onopen`. Use `onconfirm(files)` to receive the actual choice, even for
+one file. The optional `onselect` reports draft changes only. Cancel clears
+the draft and calls `oncancel`. When wrapping the picker in a modal, unmount
+it on close to discard partial choices on Escape. `Dialog` accepts a CSS `width`.
+
+Migration from 0.3: set `mode` explicitly. Without it, `multiple` implies
+`pick` and requires an `onconfirm` handler to enable Open. Otherwise the default
+is `manage`. Move per-entry commands to `itemActions`. The host implements
+storage, permissions and confirmation for destructive actions.
+
+```svelte
+<FileBrowser mode="manage" {list} onopen={preview}>
+  {#snippet actions(items, folder, refresh)}
+    <Button onclick={() => upload(folder, refresh)}>Upload</Button>
+  {/snippet}
+  {#snippet itemActions(entry, folder, refresh)}
+    {#if entry.kind === 'file'}
+      <Button onclick={() => download(entry)}>Download</Button>
+    {/if}
+  {/snippet}
+</FileBrowser>
+```
+
 - Use `bind:view` for list/grid, `root` for the root caption and `labels` for translations.
-  Back/forward history retains up to 100 locations. Files trigger `onopen`.
-  In multiple mode checkboxes control `onselect`. Selection survives filtering and paging,
+  Back/forward history retains up to 100 locations. Select page applies only to visible files.
+  Selection survives filtering and paging,
   including hidden entries. Navigation and refresh clear it.
 - The optional `actions(selected, folderId, refresh)` snippet lets the host implement
   custom commands. Check permissions in the storage service. Call refresh after success.
-  See [the example](demo/Files.svelte) for in-memory create, rename and confirmed delete.
-  These actions are unavailable for local files. The demo can preview text (first 16 KiB)
+  See [the example](demo/Files.svelte) for in-memory upload, download, create, rename
+  and confirmed delete. Only uploaded files have downloadable bytes in the sample
+  drive. The local reader is read-only. The demo can preview text (first 16 KiB)
   and selected raster image formats without uploading content.
 
 ## Composed controls
@@ -134,6 +166,35 @@ and MIME type. Use unique IDs even when names repeat.
 See [the playground source](demo/App.svelte) for examples of all five groups.
 Use separate theme scopes when different parts of a page need different colors.
 The density variables `--cui-space` and `--cui-height` affect supporting controls.
+
+## Interaction states
+
+Use one `ThemeProvider` to change the entire subtree. Resting styles come from
+the component variant. Hover and physical press are transient overlays. A
+persistent selection follows checked, aria-pressed, aria-current or aria-selected.
+Use `aria-pressed` on a toggle button and keep its boolean in application state.
+Busy buttons are disabled and use a separate opacity. The common rules in
+[states.css](src/lib/states.css) target marked controls within a theme.
+Add `data-cui` to a custom native button to opt in.
+
+```svelte
+<ThemeProvider mode="auto" states={{
+  hover: 'light-dark(#14224014, #ffffff20)',
+  pressed: 'light-dark(#14224040, #ffffff40)',
+  selected: 'light-dark(#185848, #92ead1)',
+  selectedText: 'light-dark(white, #102920)',
+  focus: 'light-dark(#3152c6, #adc5ff)',
+  disabledOpacity: 0.45,
+  busyOpacity: 0.8
+}}>
+  <Button variant="secondary" aria-pressed={pinned}
+    onclick={() => pinned = !pinned}>Pin</Button>
+</ThemeProvider>
+```
+
+All overrides are optional. Selection follows the accent by default. Use translucent
+colors for overlays, and a matching text color if you override the selection fill.
+Try Theme in the playground to adjust the selection, press intensity and disabled opacity.
 
 ## Theme
 

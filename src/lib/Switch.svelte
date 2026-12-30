@@ -9,10 +9,10 @@
   let { label, name, checked = $bindable(false), disabled, onchange }: Props = $props();
 </script>
 
-<label>
-  <input type="checkbox" role="switch" {name} bind:checked {disabled}
+<label data-cui-toggle>
+  <input data-cui type="checkbox" role="switch" {name} bind:checked {disabled}
     onchange={event => onchange?.(event.currentTarget.checked)} />
-  <span aria-hidden="true"></span>
+  <span data-cui-face aria-hidden="true"></span>
   {label}
 </label>
 
@@ -24,7 +24,7 @@
   input:checked + span { background: var(--cui-accent, #244dcc); }
   input:checked + span::after { margin-inline-start: auto; }
   input:focus-visible + span { outline: 3px solid var(--cui-focus, #4271ea); outline-offset: 3px; }
-  label:has(:disabled) { opacity: .6; cursor: default; }
+  label:has(:disabled) { opacity: var(--cui-disabled-opacity,.6); cursor: default; }
   @media (forced-colors: active) {
     input { position: static; opacity: 1; }
     span { display: none; }

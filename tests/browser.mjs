@@ -43,7 +43,7 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.goto(new URL('/tests/index.html?async', server.resolvedUrls.local[0]).href);
     await button(/^Slow/).click();
-    await button('Up').click();
+    await page.getByRole('region', { name: 'Remote' }).getByRole('button', { name: 'Up', exact: true }).click();
     await button('Complete stale read').click();
     await button(/^Retry/).click();
     await page.getByRole('alert').getByRole('button').click();
@@ -56,6 +56,19 @@ try {
     await result.filter({ hasText: 'confirmed' }).waitFor();
     await button('Complete old request').click();
     assert.equal(await result.textContent(), 'confirmed');
+    const manager = page.getByRole('region', { name: 'Example files' });
+    assert.equal(await manager.getByRole('checkbox').count(), 0);
+    await button('Manage files').waitFor();
+    await button('Manage row').waitFor();
+    await button('Change mode').click();
+    await manager.getByLabel('Select Choice.txt').check();
+    assert.equal(await manager.getByRole('button', { name: /Manage/ }).count(), 0);
+    assert.equal(await page.locator('#picked').textContent(), '');
+    await manager.getByRole('button', { name: 'Open', exact: true }).click();
+    assert.equal(await page.locator('#picked').textContent(), 'Choice.txt');
+    await button('Change mode').click();
+    await button('Manage row').waitFor();
+    assert.equal(await manager.getByRole('checkbox').count(), 0);
     assert.deepEqual(errors, []);
     await page.close();
     console.log('PASS', width);

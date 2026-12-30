@@ -16,7 +16,7 @@
   <legend>{label}</legend>
   <div>
     {#each options as option (option.value)}
-      <input type="radio" {name} aria-label={option.label} title={option.label}
+      <input data-cui type="radio" {name} aria-label={option.label} title={option.label}
         style:background-color={option.color} disabled={option.disabled}
         value={option.value} checked={option.value === value}
         onchange={() => {
@@ -41,7 +41,7 @@
     border-radius: 50%;
     border: 1px solid rgb(0 0 0 / 25%);
   }
-  input:checked { box-shadow: 0 0 0 2px var(--cui-surface, white), 0 0 0 4px var(--cui-accent, #244dcc); }
+  input:checked { box-shadow: 0 0 0 2px var(--cui-surface, white), 0 0 0 4px var(--cui-selected,var(--cui-accent, #244dcc)); }
   input:focus-visible { outline: 2px dashed var(--cui-focus, #4271ea); outline-offset: 5px; }
   input:disabled { cursor: default; opacity: .5; }
   @media (forced-colors: active) {

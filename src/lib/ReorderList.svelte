@@ -41,13 +41,13 @@
     >
       <span aria-hidden="true">⠿</span>
       <div>{@render children(item, i)}</div>
-      <button
+      <button data-cui
         type="button"
         aria-label={'Move up ' + (i + 1)}
         disabled={!i}
         onclick={() => move(i, i - 1)}>↑</button
       >
-      <button
+      <button data-cui
         type="button"
         aria-label={'Move down ' + (i + 1)}
         disabled={i === items.length - 1}

@@ -26,7 +26,7 @@
 
 <Field {label} {hint} {error}>
   {#snippet children(id, description)}
-    <input {id} type="number" {name} {disabled} {required} {min} {max} {step} bind:value
+    <input data-cui {id} type="number" {name} {disabled} {required} {min} {max} {step} bind:value
       aria-describedby={description} aria-invalid={error ? 'true' : undefined}
       onchange={event => commit(event.currentTarget)} />
   {/snippet}

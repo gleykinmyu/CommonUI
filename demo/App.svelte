@@ -44,6 +44,14 @@
     label: ['Indigo', 'Teal', 'Berry', 'Violet', 'Ochre'][i],
   }));
 
+  let selectionColor = $state('auto');
+  let strength = $state(24);
+  let dim = $state(48);
+  let toggled = $state(true);
+  const selectionColors = [
+    { label: 'Follow accent', value: 'auto', color: 'transparent' },
+    ...colors.map((c) => ({ ...c, label: 'Selection ' + c.label })),
+  ];
   let tracks = $state([
     { id: 'one', name: 'First light', duration: 186 },
     { id: 'two', name: 'Satellites', duration: 221 },
@@ -155,6 +163,12 @@
   density={density === 'touch' ? 'touch' : density === 'compact' ? 'compact' : 'regular'}
   {accent}
   onAccent="white"
+  states={{
+    selected: selectionColor === 'auto' ? accent : selectionColor,
+    selectedText: 'white',
+    disabledOpacity: dim / 100,
+    pressed: 'light-dark(rgb(8 17 40 / ' + strength + '%),rgb(255 255 255 / ' + strength + '%))',
+  }}
   radius={radius + 'px'}
 >
   <div class="layout">
@@ -164,6 +178,7 @@
       <nav aria-label="Components">
         {#each pages as page, i}
           <button
+            data-cui
             type="button"
             aria-current={active === i ? 'page' : undefined}
             onclick={() => (active = i)}
@@ -173,7 +188,7 @@
           </button>
         {/each}
       </nav>
-      <p>v0.3.0 · Svelte 5</p>
+      <p>v0.4.0 · Svelte 5</p>
     </aside>
     <main>
       <div class="heading">
@@ -210,6 +225,7 @@
             >
               {#snippet children(t)}
                 <button
+                  data-cui
                   type="button"
                   class="track"
                   aria-current={t.id === track ? 'true' : undefined}
@@ -320,7 +336,35 @@
             />
           </section>
           <section class="box settings">
-            <h2>Preview</h2>
+            <h2>Interaction states</h2>
+            <ColorSwatches
+              label="Selection"
+              options={selectionColors}
+              bind:value={selectionColor}
+            />
+            <RangeField
+              label="Press intensity"
+              min={10}
+              max={60}
+              bind:value={strength}
+              format={(n) => n + '%'}
+            />
+            <RangeField
+              label="Disabled opacity"
+              min={25}
+              max={85}
+              bind:value={dim}
+              format={(n) => n + '%'}
+            />
+            <div class="tools">
+              <Button
+                variant="secondary"
+                aria-pressed={toggled}
+                onclick={() => (toggled = !toggled)}>Toggle</Button
+              >
+              <Button disabled>Disabled</Button>
+              <Button busy>Busy</Button>
+            </div>
             <div class="tools">
               <Button>Primary</Button><Button variant="secondary">Secondary</Button>
             </div>

@@ -22,14 +22,14 @@
       <li>
         <div>
           {#if node.children?.length}
-            <button
+            <button data-cui
               type="button"
               aria-label={'Toggle ' + node.label}
               aria-expanded={expanded.includes(node.id)}
               onclick={() => toggle(node.id)}>{expanded.includes(node.id) ? '−' : '+'}</button
             >
           {/if}
-          <button
+          <button data-cui
             type="button"
             aria-current={node.id === value ? 'true' : undefined}
             onclick={() => {

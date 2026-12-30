@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Switch,
     FileBrowser,
     localFiles,
     formatBytes,
@@ -55,9 +56,56 @@
     dest: string | null = null,
     reload: () => void,
     seq = 1;
+  let picker = $state(false),
+    many = $state(false),
+    menu = $state(false);
+  let opened = $state.raw<FileEntry[]>([]);
+  let uploaded = new Map<string, File>();
+  let upload: HTMLInputElement;
+  let entry = $state.raw<FileEntry | null>(null);
+  let problem = $state('');
+  function store(input: HTMLInputElement) {
+    if (!input.files?.length) return;
+    const batch = Array.from(input.files);
+    input.value = '';
+    const names = new Set(rows.filter((r) => r.parent === dest).map((r) => r.name));
+    for (const f of batch) {
+      if (names.has(f.name)) {
+        problem = 'Name already used: ' + f.name;
+        return;
+      }
+      names.add(f.name);
+    }
+    for (const file of batch) {
+      const id = 'new' + seq++;
+      uploaded.set(id, file);
+      rows.push({
+        id,
+        parent: dest,
+        kind: 'file',
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        modified: file.lastModified,
+      });
+    }
+    problem = '';
+    reload();
+  }
+  function download(e: FileEntry) {
+    const file = uploaded.get(e.id);
+    if (!file) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = e.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
   let files: HTMLInputElement, folders: HTMLInputElement;
   function pick(input: HTMLInputElement) {
     if (input.files?.length) {
+      opened = [];
+      problem = '';
       local = localFiles(input.files);
       input.value = '';
     }
@@ -96,12 +144,13 @@
   function erase() {
     const ids = new Set(selected.map((r) => r.id));
     for (const id of ids) for (const r of rows) if (r.parent === id) ids.add(r.id);
+    for (const id of ids) uploaded.delete(id);
     rows = rows.filter((r) => !ids.has(r.id));
     reload();
   }
   $effect(() => {
     if (!preview || !chosen) return;
-    const file = local?.getFile(chosen.id);
+    const file = local?.getFile(chosen.id) ?? uploaded.get(chosen.id);
     text = '';
     url = '';
     if (!file) return;
@@ -129,19 +178,46 @@
 <div class="tools">
   <input hidden type="file" multiple bind:this={files} onchange={() => pick(files)} />
   <input hidden type="file" webkitdirectory bind:this={folders} onchange={() => pick(folders)} />
-  <Button onclick={() => folders.click()}>Open folder</Button>
+  <input
+    hidden
+    type="file"
+    multiple
+    aria-label="Upload files"
+    bind:this={upload}
+    onchange={() => store(upload)}
+  />
+  <Button onclick={() => (picker = true)}>Open document…</Button>
+  <Button variant="secondary" onclick={() => folders.click()}>Open folder</Button>
   <Button variant="secondary" onclick={() => files.click()}>Choose files</Button>
-  {#if local}<Button variant="secondary" onclick={() => (local = null)}>Use samples</Button>{/if}
+  {#if local}<Button
+      variant="secondary"
+      onclick={() => {
+        local = null;
+        opened = [];
+      }}>Use samples</Button
+    >{/if}
 </div>
 <p>
   {local
     ? 'Local selection · Read only. Nothing is uploaded.'
-    : 'Sample drive · Edits stay in memory. Local files open read-only.'}
+    : 'Sample drive · Uploads and edits stay in memory until you reload.'}
 </p>
+{#if problem}<Notice
+    tone="error"
+    message={problem}
+    dismissLabel="Dismiss"
+    ondismiss={() => (problem = '')}
+  />{/if}
+{#if opened.length}<Notice
+    tone="success"
+    message={'Opened: ' + opened.map((e) => e.name).join(', ')}
+    dismissLabel="Dismiss"
+    ondismiss={() => (opened = [])}
+  />{/if}
 <FileBrowser
+  mode="manage"
   list={local?.list ?? sample}
   root={local ? 'Local' : 'Workspace'}
-  multiple
   pageSize={8}
   onopen={(item) => {
     chosen = item;
@@ -150,20 +226,83 @@
 >
   {#snippet actions(items, folder, refresh)}
     {#if !local}
+      <Button
+        variant="secondary"
+        onclick={() => {
+          dest = folder;
+          reload = refresh;
+          upload.click();
+        }}>Upload</Button
+      >
       <Button variant="secondary" onclick={() => start('New folder', items, folder, refresh)}
         >New folder</Button
       >
-      {#if items.length === 1}<Button
-          variant="secondary"
-          onclick={() => start('Rename', items, folder, refresh)}>Rename</Button
-        >{/if}
-      {#if items.length}<Button
-          variant="danger"
-          onclick={() => start('Delete', items, folder, refresh)}>Delete</Button
-        >{/if}
+    {/if}
+  {/snippet}
+  {#snippet itemActions(row, folder, refresh)}
+    {#if !local}
+      <button
+        data-cui
+        class="more"
+        type="button"
+        aria-label={'Actions for ' + row.name}
+        onclick={() => {
+          entry = row;
+          dest = folder;
+          reload = refresh;
+          menu = true;
+        }}>•••</button
+      >
     {/if}
   {/snippet}
 </FileBrowser>
+
+<Dialog bind:open={picker} title="Open document" width="54rem">
+  {#if picker}
+    <Switch label="Multiple files" bind:checked={many} />
+    <FileBrowser
+      mode="pick"
+      multiple={many}
+      list={local?.list ?? sample}
+      root={local ? 'Local' : 'Workspace'}
+      pageSize={6}
+      onconfirm={(items) => {
+        opened = items;
+        picker = false;
+      }}
+      oncancel={() => (picker = false)}
+    />
+  {/if}
+</Dialog>
+<Dialog bind:open={menu} title={entry?.name ?? 'Actions'}>
+  {#if entry}
+    <div class="tools">
+      {#if uploaded.has(entry.id)}
+        <Button
+          onclick={() => {
+            if (entry) download(entry);
+            menu = false;
+          }}>Download</Button
+        >
+      {/if}
+      <Button
+        variant="secondary"
+        onclick={() => {
+          menu = false;
+          if (entry) start('Rename', [entry], dest, reload);
+        }}>Rename</Button
+      >
+      <Button
+        variant="danger"
+        onclick={() => {
+          menu = false;
+          if (entry) start('Delete', [entry], dest, reload);
+        }}>Delete</Button
+      >
+      <Button variant="secondary" onclick={() => (menu = false)}>Cancel</Button>
+    </div>
+  {/if}
+</Dialog>
 <Dialog bind:open={dialog} title={action}>
   <form
     onsubmit={(e) => {
@@ -203,6 +342,14 @@
 </Dialog>
 
 <style>
+  .more {
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0.65rem;
+    cursor: pointer;
+    border-radius: var(--cui-radius, 0.5rem);
+  }
   .tools {
     display: flex;
     align-items: center;

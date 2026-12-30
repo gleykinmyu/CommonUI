@@ -1,0 +1,74 @@
+/* Color roles resolve in the nearest theme. Overlays preserve variant colors. */
+[data-cui-theme] {
+  --cui-hover-filter: none;
+  --cui-hover: light-dark(rgb(22 44 95 / 9%), rgb(255 255 255 / 12%));
+  --cui-pressed: light-dark(rgb(10 24 64 / 24%), rgb(255 255 255 / 24%));
+  --cui-selected: var(--cui-accent);
+  --cui-selected-text: var(--cui-on-accent);
+  --cui-disabled-opacity: 0.48;
+  --cui-busy-opacity: 0.78;
+}
+
+[data-cui-theme]
+  [data-cui]:is(
+    [aria-pressed='true'],
+    [aria-selected='true'],
+    [aria-current='true'],
+    [aria-current='page']
+  ),
+[data-cui-theme] [data-cui]:checked + [data-cui-face] {
+  background: var(--cui-selected);
+  color: var(--cui-selected-text);
+}
+
+[data-cui-theme] [data-cui]:is([type='checkbox'], [type='range']) {
+  accent-color: var(--cui-selected);
+}
+
+[data-cui-theme] li[data-cui-row][data-selected='true'] {
+  background: color-mix(in srgb, var(--cui-selected) 16%, var(--cui-surface));
+  box-shadow: inset 3px 0 var(--cui-selected);
+}
+
+@media (hover: hover) {
+  [data-cui-theme] [data-cui]:is(button, select):enabled:hover,
+  [data-cui-theme] [data-cui]:enabled:hover + [data-cui-face],
+  [data-cui-theme] [data-cui-toggle]:hover input:enabled + [data-cui-face] {
+    box-shadow: inset 0 0 0 100vmax var(--cui-hover);
+  }
+}
+
+/* Pointer/key down is temporary. aria-pressed represents persistent selection. */
+[data-cui-theme] [data-cui]:is(button, select):enabled:active,
+[data-cui-theme] [data-cui]:enabled:active + [data-cui-face],
+[data-cui-theme] [data-cui-toggle]:active input:enabled + [data-cui-face] {
+  box-shadow: inset 0 0 0 100vmax var(--cui-pressed);
+}
+
+[data-cui-theme] [data-cui]:focus-visible,
+[data-cui-theme] [data-cui]:focus-visible + [data-cui-face] {
+  outline: 3px solid var(--cui-focus);
+  outline-offset: 2px;
+}
+[data-cui-theme] [data-cui][role='tab']:focus-visible {
+  outline-offset: -3px;
+}
+
+[data-cui-theme] [data-cui]:disabled:not(:has(+ [data-cui-face])),
+[data-cui-theme] [data-cui][type='radio']:disabled + [data-cui-face] {
+  opacity: var(--cui-disabled-opacity);
+  cursor: default;
+}
+[data-cui-theme] [data-cui][aria-busy='true']:disabled {
+  cursor: progress;
+  opacity: var(--cui-busy-opacity);
+}
+
+@media (forced-colors: active) {
+  [data-cui-theme]
+    [data-cui]:is([aria-pressed='true'], [aria-selected='true'], [aria-current='true']),
+  [data-cui-theme] [data-cui]:checked + [data-cui-face] {
+    outline: 2px solid Highlight;
+    text-decoration: underline;
+  }
+}

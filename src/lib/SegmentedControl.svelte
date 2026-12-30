@@ -16,13 +16,13 @@
   <div>
     {#each options as option (option.value)}
       <label>
-        <input type="radio" {name} value={option.value} checked={value === option.value}
+        <input data-cui type="radio" {name} value={option.value} checked={value === option.value}
           disabled={option.disabled}
           onchange={() => {
             value = option.value;
             onchange?.(value);
           }} />
-        <span>{option.label}</span>
+        <span data-cui-face>{option.label}</span>
       </label>
     {/each}
   </div>

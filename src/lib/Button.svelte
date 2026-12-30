@@ -10,7 +10,7 @@
     children, ...rest }: Props = $props();
 </script>
 
-<button {...rest} {type} disabled={busy || disabled} aria-busy={busy} data-variant={variant}>
+<button data-cui {...rest} {type} disabled={busy || disabled} aria-busy={busy} data-variant={variant}>
   {#if busy}<span aria-hidden="true"></span>{/if}
   {@render children?.()}
 </button>
@@ -40,7 +40,7 @@
     color: white;
     background: var(--cui-danger, #b42334);
   }
-  button:enabled:hover { filter: brightness(.94); }
+  button:enabled:hover { filter: var(--cui-hover-filter,brightness(.94)); }
   button:focus-visible { outline: 3px solid var(--cui-focus, #4271ea); outline-offset: 3px; }
   button:disabled { opacity: .6; cursor: default; }
   span {

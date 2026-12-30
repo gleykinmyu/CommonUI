@@ -52,7 +52,7 @@
     {:else}
       <Field label={prop.label}>
         {#snippet children(id)}
-          <input
+          <input data-cui
             {id}
             type="text"
             disabled={prop.disabled}

@@ -11,7 +11,7 @@
 <div data-tone={tone}>
   <span role={tone === 'error' ? 'alert' : 'status'}>{message}</span>
   {#if ondismiss && dismissLabel}
-    <button type="button" aria-label={dismissLabel} onclick={ondismiss}>×</button>
+    <button data-cui type="button" aria-label={dismissLabel} onclick={ondismiss}>×</button>
   {/if}
 </div>
 

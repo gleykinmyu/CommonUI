@@ -1,11 +1,16 @@
 <script lang="ts">
+  import Button from './Button.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { formatBytes, type DirectoryReader, type FileEntry } from './files.js';
 
   type Props = {
     list: DirectoryReader;
     root?: string;
+    mode?: 'manage' | 'pick';
     multiple?: boolean;
+    onconfirm?: (files: FileEntry[]) => void;
+    oncancel?: () => void;
+    itemActions?: Snippet<[FileEntry, string | null, () => void]>;
     pageSize?: number;
     view?: 'list' | 'grid';
     onopen?: (entry: FileEntry) => void;
@@ -14,6 +19,8 @@
     labels?: Partial<typeof defaults>;
   };
   const defaults = {
+    confirm: 'Open',
+    cancel: 'Cancel',
     back: 'Back',
     forward: 'Forward',
     up: 'Up',
@@ -46,7 +53,11 @@
   let {
     list,
     root = 'Files',
+    mode,
     multiple = false,
+    onconfirm,
+    oncancel,
+    itemActions,
     pageSize = 50,
     view = $bindable('list'),
     onopen,
@@ -54,6 +65,7 @@
     actions,
     labels,
   }: Props = $props();
+  const picking = $derived(mode === 'pick' || (mode === undefined && multiple));
   let t = $derived({ ...defaults, ...labels });
   let path = $state.raw<FileEntry[]>([]);
   let history = $state.raw<FileEntry[][]>([[]]);
@@ -93,12 +105,38 @@
   const pages = $derived(Math.max(1, Math.ceil(sorted.length / count)));
   const index = $derived(Math.min(page, pages - 1));
   const visible = $derived(sorted.slice(index * count, (index + 1) * count));
-  const all = $derived(visible.length > 0 && visible.every((e) => ids.has(e.id)));
+  const eligible = $derived(visible.filter((e) => e.kind === 'file'));
+  const all = $derived(eligible.length > 0 && eligible.every((e) => ids.has(e.id)));
 
   function choose(next: FileEntry[]) {
     selection = next;
     onselect?.([...next]);
   }
+  function toggle(entry: FileEntry) {
+    if (entry.kind !== 'file') return;
+    choose(
+      ids.has(entry.id)
+        ? selection.filter((e) => e.id !== entry.id)
+        : multiple
+          ? [...selection, entry]
+          : [entry],
+    );
+  }
+  function finish(confirm: boolean) {
+    if (confirm && (!selection.length || !picking || busy || failed)) return;
+    const result = selection.slice();
+    choose([]);
+    if (confirm) onconfirm?.(result);
+    else oncancel?.();
+  }
+  $effect(() => {
+    // A change of mode or selection cardinality starts a fresh draft.
+    picking;
+    multiple;
+    untrack(() => {
+      if (selection.length) choose([]);
+    });
+  });
   function reset() {
     if (selection.length) choose([]);
     page = 0;
@@ -123,8 +161,9 @@
   }
   function open(entry: FileEntry) {
     if (entry.kind === 'folder') go([...path, entry]);
+    else if (picking) toggle(entry);
     else {
-      if (!multiple) choose([entry]);
+      choose([entry]);
       onopen?.(entry);
     }
   }
@@ -162,52 +201,57 @@
 <section aria-label={root}>
   <div class="row">
     <button
+      data-cui
       type="button"
       aria-label={t.back}
       disabled={!cursor}
       onclick={() => go(history[cursor - 1], cursor - 1)}>←</button
     >
     <button
+      data-cui
       type="button"
       aria-label={t.forward}
       disabled={cursor === history.length - 1}
       onclick={() => go(history[cursor + 1], cursor + 1)}>→</button
     >
     <button
+      data-cui
       type="button"
       aria-label={t.up}
       disabled={!path.length}
       onclick={() => go(path.slice(0, -1))}>↑</button
     >
     <nav aria-label={root}>
-      <button type="button" onclick={() => go([])}>{root}</button>
+      <button data-cui type="button" onclick={() => go([])}>{root}</button>
       {#each path as crumb, i}
-        <span>/</span><button type="button" onclick={() => go(path.slice(0, i + 1))}
+        <span>/</span><button data-cui type="button" onclick={() => go(path.slice(0, i + 1))}
           >{crumb.name}</button
         >
       {/each}
     </nav>
-    <button type="button" aria-label={t.refresh} onclick={refresh}>↻</button>
+    <button data-cui type="button" aria-label={t.refresh} onclick={refresh}>↻</button>
   </div>
   <div class="row controls">
     <input
+      data-cui
       type="search"
       aria-label={t.search}
       placeholder={t.search}
       bind:value={query}
       oninput={() => (page = 0)}
     />
-    <select aria-label={t.filter} bind:value={filter} onchange={() => (page = 0)}>
+    <select data-cui aria-label={t.filter} bind:value={filter} onchange={() => (page = 0)}>
       <option value="all">{t.both}</option><option value="folder">{t.folders}</option><option
         value="file">{t.files}</option
       >
     </select>
-    <select aria-label={t.sort} bind:value={sort} onchange={() => (page = 0)}>
+    <select data-cui aria-label={t.sort} bind:value={sort} onchange={() => (page = 0)}>
       <option value="name">{t.name}</option><option value="size">{t.size}</option><option
         value="modified">{t.modified}</option
       >
     </select>
     <button
+      data-cui
       type="button"
       aria-label={t.order}
       aria-pressed={descending}
@@ -217,12 +261,14 @@
       }}>{descending ? '↓' : '↑'}</button
     >
     <button
+      data-cui
       type="button"
       aria-label={t.list}
       aria-pressed={view === 'list'}
       onclick={() => (view = 'list')}>☰</button
     >
     <button
+      data-cui
       type="button"
       aria-label={t.grid}
       aria-pressed={view === 'grid'}
@@ -230,50 +276,59 @@
     >
   </div>
   <div class="row meta">
-    {#if multiple}
+    {#if picking && multiple}
       <label
         ><input
+          data-cui
           type="checkbox"
-          disabled={!visible.length}
+          disabled={!eligible.length}
           checked={all}
-          indeterminate={!all && visible.some((e) => ids.has(e.id))}
+          indeterminate={!all && eligible.some((e) => ids.has(e.id))}
           onchange={() =>
             choose(
               all
-                ? selection.filter((e) => !visible.includes(e))
-                : [...selection, ...visible.filter((e) => !ids.has(e.id))],
+                ? selection.filter((e) => !eligible.includes(e))
+                : [...selection, ...eligible.filter((e) => !ids.has(e.id))],
             )}
-        />{t.all}</label
-      >
+        />
+        {t.all}
+      </label>
     {/if}
     <span>{sorted.length} {t.items}</span>
-    {#if selection.length}<button type="button" aria-label={t.clear} onclick={() => choose([])}
-        >{selection.length} {t.selected} ×</button
+    {#if picking && selection.length}<button
+        data-cui
+        type="button"
+        aria-label={t.clear}
+        onclick={() => choose([])}>{selection.length} {t.selected} ×</button
       >{/if}
-    {#if !busy && !failed}{@render actions?.(selection, folder, refresh)}{/if}
+    {#if !picking && !busy && !failed}{@render actions?.(selection, folder, refresh)}{/if}
   </div>
   <div aria-busy={busy}>
     {#if busy}<p role="status">{t.loading}</p>
     {:else if failed}<p role="alert">
-        {t.error} <button type="button" onclick={refresh}>{t.refresh}</button>
+        {t.error} <button data-cui type="button" onclick={refresh}>{t.refresh}</button>
       </p>
     {:else if !visible.length}<p role="status">{entries.length ? t.missing : t.empty}</p>
     {:else}
       <ul class={view}>
         {#each visible as entry (entry.id)}
-          <li data-selected={ids.has(entry.id)}>
-            {#if multiple}<input
+          <li data-cui-row data-selected={ids.has(entry.id)}>
+            {#if picking && entry.kind === 'file'}
+              <input
+                data-cui
                 type="checkbox"
                 aria-label={t.select + ' ' + entry.name}
                 checked={ids.has(entry.id)}
-                onchange={() =>
-                  choose(
-                    ids.has(entry.id)
-                      ? selection.filter((e) => e.id !== entry.id)
-                      : [...selection, entry],
-                  )}
-              />{/if}
-            <button type="button" class="entry" title={entry.name} onclick={() => open(entry)}>
+                onchange={() => toggle(entry)}
+              />
+            {/if}
+            <button
+              data-cui
+              type="button"
+              class="entry"
+              title={entry.name}
+              onclick={() => open(entry)}
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 {#if entry.kind === 'folder'}<path
                     fill="#d99721"
@@ -296,21 +351,70 @@
                     : '—'}</small
                 >{/if}
             </button>
+            {#if !picking && itemActions}
+              <div class="item-actions">{@render itemActions(entry, folder, refresh)}</div>
+            {/if}
           </li>
         {/each}
       </ul>
     {/if}
   </div>
   {#if pages > 1}<div class="row">
-      <button type="button" disabled={!index} onclick={() => (page = index - 1)}>{t.prev}</button>
+      <button data-cui type="button" disabled={!index} onclick={() => (page = index - 1)}
+        >{t.prev}</button
+      >
       {index + 1} / {pages}
-      <button type="button" disabled={index === pages - 1} onclick={() => (page = index + 1)}
-        >{t.next}</button
+      <button
+        data-cui
+        type="button"
+        disabled={index === pages - 1}
+        onclick={() => (page = index + 1)}>{t.next}</button
       >
     </div>{/if}
+  {#if picking}
+    <footer>
+      <span aria-live="polite">{selection.map((e) => e.name).join(', ')}</span>
+      {#if oncancel}<Button variant="secondary" onclick={() => finish(false)}>{t.cancel}</Button
+        >{/if}
+      <Button
+        disabled={!selection.length || !onconfirm || busy || failed}
+        onclick={() => finish(true)}>{t.confirm}</Button
+      >
+    </footer>
+  {/if}
 </section>
 
 <style>
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+    position: sticky;
+    bottom: 0;
+    padding-block: 0.8rem;
+    border-top: 1px solid var(--cui-border, #dce2ed);
+    background: var(--cui-surface, white);
+  }
+  footer span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    max-height: 4em;
+    overflow: auto;
+  }
+  .grid .item-actions {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+  }
+  .grid li:has(.item-actions) .entry {
+    padding-top: 2.6rem;
+  }
+  li[data-selected='true'] {
+    box-shadow: inset 3px 0 var(--cui-selected, var(--cui-accent, #244dcc));
+  }
+
   section {
     container-type: inline-size;
     color: var(--cui-text, #192132);

@@ -50,7 +50,7 @@
   const current = $derived(Math.min(page, pages - 1));
 </script>
 
-<input
+<input data-cui
   type="search"
   placeholder={searchLabel}
   aria-label={searchLabel}
@@ -66,7 +66,7 @@
             scope="col"
             aria-sort={sort !== col.id ? 'none' : direction === 1 ? 'ascending' : 'descending'}
           >
-            <button
+            <button data-cui
               type="button"
               onclick={() => {
                 direction = sort === col.id ? -direction : 1;
@@ -96,14 +96,14 @@
   </table>
 </div>
 {#if pages > 1}
-  <button
+  <button data-cui
     type="button"
     aria-label="Previous page"
     disabled={!current}
     onclick={() => (page = current - 1)}>←</button
   >
   {current + 1} / {pages}
-  <button
+  <button data-cui
     type="button"
     aria-label="Next page"
     disabled={current === pages - 1}

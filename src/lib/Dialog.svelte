@@ -4,12 +4,13 @@
   type Props = {
     open: boolean;
     title: string;
+    width?: string;
     children: Snippet;
     actions?: Snippet;
     oncancel?: () => void;
   };
   const id = $props.id();
-  let { open = $bindable(), title, children, actions, oncancel }: Props = $props();
+  let { open = $bindable(), title, width, children, actions, oncancel }: Props = $props();
   let dialog: HTMLDialogElement;
 
   $effect(() => {
@@ -24,7 +25,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby={id} oncancel={cancel}
+<dialog style:--cui-dialog-width={width} bind:this={dialog} aria-labelledby={id} oncancel={cancel}
   onclose={() => { if (!dialog.open) open = false; }}>
   <h2 {id}>{title}</h2>
   {@render children()}
@@ -34,7 +35,7 @@
 <style>
   dialog {
     box-sizing: border-box;
-    width: min(28rem, 94vw);
+    width: min(var(--cui-dialog-width, 28rem), 94vw);
     max-height: 90dvh;
     padding: 1.35rem;
     border: 1px solid var(--cui-border, #8794a7);

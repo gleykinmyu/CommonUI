@@ -21,7 +21,7 @@
 <Field {label} {hint}>
   {#snippet children(id, description)}
     <div>
-      <input {id} type="range" {name} {disabled} {min} {max} {step} bind:value
+      <input data-cui {id} type="range" {name} {disabled} {min} {max} {step} bind:value
         aria-describedby={description} aria-valuetext={format(value)}
         oninput={event => onpreview?.(event.currentTarget.valueAsNumber)}
         onchange={event => oncommit?.(event.currentTarget.valueAsNumber)} />

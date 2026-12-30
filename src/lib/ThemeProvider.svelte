@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './states.css';
   import type { Snippet } from 'svelte';
   type Props = {
     children: Snippet;
@@ -7,11 +8,36 @@
     accent?: string;
     onAccent?: string;
     radius?: string;
+    states?: {
+      hover?: string;
+      pressed?: string;
+      selected?: string;
+      selectedText?: string;
+      focus?: string;
+      disabledOpacity?: number;
+      busyOpacity?: number;
+    };
   };
-  let { children, mode = 'auto', density = 'regular', accent, onAccent, radius }: Props = $props();
+  let {
+    children,
+    mode = 'auto',
+    density = 'regular',
+    accent,
+    onAccent,
+    radius,
+    states = {},
+  }: Props = $props();
 </script>
 
 <div
+  data-cui-theme
+  style:--cui-hover={states.hover}
+  style:--cui-pressed={states.pressed}
+  style:--cui-selected={states.selected}
+  style:--cui-selected-text={states.selectedText}
+  style:--cui-focus={states.focus}
+  style:--cui-disabled-opacity={states.disabledOpacity}
+  style:--cui-busy-opacity={states.busyOpacity}
   data-mode={mode}
   data-density={density}
   style:--cui-accent={accent}

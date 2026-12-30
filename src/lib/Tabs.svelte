@@ -34,7 +34,7 @@
 
 <div role="tablist" aria-label={label}>
   {#each items as item, index (item.value)}
-    <button type="button" role="tab" id={id + '-tab-' + index}
+    <button data-cui type="button" role="tab" id={id + '-tab-' + index}
       disabled={item.disabled} aria-selected={active === item}
       aria-controls={id + '-panel-' + index} tabindex={active === item ? 0 : -1}
       onkeydown={navigate} onclick={() => select(item.value)}>{item.label}</button>
