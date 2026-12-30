@@ -1,0 +1,19 @@
+name: Safari on macOS
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run demo
+      - run: sudo safaridriver --enable
+      - run: node tests/safari.mjs
