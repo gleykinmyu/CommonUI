@@ -1,6 +1,6 @@
 {
   "name": "@gleykinmyu/common-ui",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "Small, accessible Svelte 5 UI components",
@@ -12,6 +12,8 @@
   ],
   "svelte": "./src/lib/index.js",
   "exports": {
+    "./settings": "./src/lib/settings.js",
+    "./settings/file": "./src/lib/settingsFile.js",
     "./theme-v1.schema.json": "./src/lib/theme-v1.schema.json",
     "./indigo.theme.json": "./src/lib/indigo.theme.json",
     ".": {
@@ -23,7 +25,7 @@
   "scripts": {
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node tests/themes.mjs && npm run build && npm run demo && node tests/imports.mjs && node tests/browser.mjs && node tests/playground.mjs",
+    "test": "node tests/settings.mjs && node tests/themes.mjs && npm run build && npm run demo && node tests/imports.mjs && node tests/browser.mjs && node tests/playground.mjs",
     "demo": "vite build --mode demo"
   },
   "peerDependencies": {
@@ -31,6 +33,7 @@
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "6.2.4",
+    "@types/node": "22.20.8",
     "ajv": "8.21.0",
     "playwright-core": "1.66.1",
     "svelte": "5.63.1",

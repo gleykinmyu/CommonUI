@@ -1,26 +1,30 @@
-import { parseTheme, serializeTheme, type Theme } from './theme.js';
+import { parseTheme, serializeTheme, validateTheme, type Theme } from './theme.js';
 
 import { themeKey, validateThemeArchive, type ThemeArchive } from './themeArchive.js';
-// Store each snapshot separately so one bad entry cannot invalidate its neighbours.
-export function createThemeStorage(storage: Storage, namespace = 'commonui.v1') {
-  const draft = namespace + '.draft';
-  const prefix = namespace + '.theme.';
-  const key = (name: string) => prefix + themeKey(name);
+import { createBrowserAdapter, createSettings } from './settings.js';
+import type { SettingsView, SettingsAdapter } from './settingsTypes.js';
+type Options = { replace?: boolean; restoreDraft?: boolean };
+const draft = 'draft';
+const prefix = 'theme.';
+const key = (name: string) => prefix + themeKey(name);
+function operations(view: SettingsView) {
+  function write(id: string, theme: Theme) {
+    validateTheme(theme);
+    view.set(id, theme);
+  }
   return {
     readDraft() {
-      const raw = storage.getItem(draft);
-      return raw === null ? null : parseTheme(raw);
+      const value = view.raw(draft);
+      return value === null ? null : parseTheme(value);
     },
     writeDraft(theme: Theme) {
-      storage.setItem(draft, serializeTheme(theme));
+      write(draft, theme);
     },
     list() {
       const themes: Theme[] = [];
       let skipped = 0;
-      for (let i = 0; i < storage.length; i++) {
-        const id = storage.key(i);
-        if (!id?.startsWith(prefix)) continue;
-        const raw = storage.getItem(id);
+      for (const id of view.keys(prefix)) {
+        const raw = view.raw(id);
         if (raw === null) continue;
         try {
           const theme = parseTheme(raw);
@@ -33,61 +37,71 @@ export function createThemeStorage(storage: Storage, namespace = 'commonui.v1') 
       return { themes: themes.sort((a, b) => a.name.localeCompare(b.name)), skipped };
     },
     save(theme: Theme, replace = false) {
-      const json = serializeTheme(theme);
       const id = key(theme.name);
-      if (!replace && storage.getItem(id) !== null) return false;
-      storage.setItem(id, json);
+      if (!replace && view.raw(id) !== null) return false;
+      write(id, theme);
       return true;
     },
-    importArchive(archive: ThemeArchive, { replace = false, restoreDraft = false } = {}) {
+    importArchive(archive: ThemeArchive, { replace = false, restoreDraft = false }: Options = {}) {
       validateThemeArchive(archive);
-      const changes: { id: string; before: string | null; after: string }[] = [];
       let skipped = 0;
       for (const item of archive.themes) {
-        const id = key(item.name);
-        const before = storage.getItem(id);
-        if (before !== null && !replace) {
+        if (!replace && view.raw(key(item.name)) !== null) {
           skipped++;
           continue;
         }
-        changes.push({ id, before, after: serializeTheme(item) });
+        write(key(item.name), item);
       }
-      const imported = changes.length;
-      if (restoreDraft && archive.draft)
-        changes.push({
-          id: draft,
-          before: storage.getItem(draft),
-          after: serializeTheme(archive.draft),
-        });
-      // Free space first when replacing entries near the storage quota.
-      changes.sort(
-        (a, b) =>
-          a.after.length - (a.before?.length ?? 0) - (b.after.length - (b.before?.length ?? 0)),
-      );
-      let done = 0;
-      try {
-        for (const change of changes) {
-          storage.setItem(change.id, change.after);
-          done++;
-        }
-      } catch (error) {
-        let incomplete = false;
-        for (let i = done - 1; i >= 0; i--) {
-          const { id, before } = changes[i];
-          try {
-            if (before === null) storage.removeItem(id);
-            else storage.setItem(id, before);
-          } catch {
-            incomplete = true;
-          }
-        }
-        if (incomplete) throw Error('Rollback incomplete. Check local storage.');
-        throw error;
-      }
-      return { imported, skipped };
+      if (restoreDraft && archive.draft) write(draft, archive.draft);
+      return { imported: archive.themes.length - skipped, skipped };
     },
     remove(name: string) {
-      storage.removeItem(key(name));
+      view.remove(key(name));
     },
+  };
+}
+type Operations = ReturnType<typeof operations>;
+export function createThemeStorage(
+  storage: Storage | ReturnType<typeof createBrowserAdapter>,
+  namespace = 'commonui.v1',
+): Operations {
+  const adapter =
+    typeof storage.run === 'function'
+      ? storage
+      : createBrowserAdapter(storage as Storage, namespace);
+  function run<T>(action: (ops: Operations) => T): T {
+    return adapter.run((v: SettingsView) => action(operations(v)));
+  }
+  return {
+    readDraft: () => run((o) => o.readDraft()),
+    writeDraft: (t) => run((o) => o.writeDraft(t)),
+    list: () => run((o) => o.list()),
+    save: (t, r) => run((o) => o.save(t, r)),
+    importArchive: (a, opts) => run((o) => o.importArchive(a, opts)),
+    remove: (name) => run((o) => o.remove(name)),
+  };
+}
+export function createThemeLibrary(adapter: SettingsAdapter) {
+  const settings = createSettings(adapter);
+  function run<T>(action: (ops: Operations) => T) {
+    return settings.transaction((v) => action(operations(v)));
+  }
+  return {
+    readDraft: () => run((o) => o.readDraft()),
+    writeDraft: async (t: Theme) => {
+      const copy = parseTheme(serializeTheme(t));
+      return run((o) => o.writeDraft(copy));
+    },
+    list: () => run((o) => o.list()),
+    save: async (t: Theme, r = false) => {
+      const copy = parseTheme(serializeTheme(t));
+      return run((o) => o.save(copy, r));
+    },
+    importArchive: async (a: ThemeArchive, opts: Options = {}) => {
+      const copy = JSON.parse(JSON.stringify(a));
+      const options = { ...opts };
+      return run((o) => o.importArchive(copy, options));
+    },
+    remove: (name: string) => run((o) => o.remove(name)),
   };
 }

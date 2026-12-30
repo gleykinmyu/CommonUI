@@ -167,6 +167,80 @@ See [the playground source](demo/App.svelte) for examples of all five groups.
 Use separate theme scopes when different parts of a page need different colors.
 The density variables `--cui-space` and `--cui-height` affect supporting controls.
 
+## Persistent settings
+
+Use one adapter instance per storage location. The standalone settings entry
+points work without Svelte and expose TypeScript declarations.
+
+```ts
+import { createBrowserAdapter, createSettings } from '@gleykinmyu/common-ui/settings';
+
+const adapter = createBrowserAdapter(localStorage, 'example.v1');
+const settings = createSettings(adapter);
+await settings.set('layout', { sidebar: 280, collapsed: false });
+const layout = await settings.get('layout');
+await settings.transaction(view => {
+  view.set('table.columns', ['title', 'date']);
+  view.remove('table.oldColumns');
+});
+const keys = await settings.keys('table.');
+```
+
+Values are JSON. Missing keys return `undefined` and stored `null` stays null.
+Use synchronous transaction callbacks. Throw to discard staged writes.
+Browser writes retain the existing prefix and per-key format. Use distinct,
+non-overlapping prefixes for different apps. Browser rollback is best effort,
+and concurrent tabs can still race.
+
+### Files and servers
+
+```ts
+// Node.js only, in a backend or desktop main process
+import { createFileAdapter } from '@gleykinmyu/common-ui/settings/file';
+const file = createFileAdapter('./preferences.json');
+```
+
+Use a dedicated path in an existing writable directory. File writes create
+an exclusive sibling lock, check the previous contents, flush a temporary file
+and rename it over the target. A second writer may encounter a conflict or
+`EEXIST`. After a crash, verify that no writer is active before removing a stale
+`.lock`. Keep Node imports out of browser bundles.
+
+```ts
+import { createHttpAdapter } from '@gleykinmyu/common-ui/settings';
+const remote = createHttpAdapter('/api/preferences');
+```
+
+The HTTP adapter expects one resource per user and application. GET returns
+200 with a strong ETag or 404 for an absent document. PUT must enforce
+`If-Match` for updates and `If-None-Match: *` for creation. Return 2xx on
+success or 409/412 on conflict. Reload and reconcile conflicting edits in
+the application. For cross-origin requests expose ETag and allow the conditional
+headers. Pass a fetch-compatible function as the second argument for custom
+request options. The host application supplies the endpoint and access control.
+
+Files and HTTP share the `commonui.settings` v1 document. Its `values` object
+maps keys to serialized JSON strings. Reads fetch the entire document. Batch
+related edits in a transaction and debounce frequent input in the application.
+The adapter queues operations, including reads, across clients sharing that
+instance. A failed operation leaves the queue available for subsequent calls.
+
+### Themes on any adapter
+
+```ts
+import { createThemeLibrary, createTheme } from '@gleykinmyu/common-ui';
+
+const themes = createThemeLibrary(adapter);
+await themes.save({ ...createTheme(), name: 'Morning' });
+const { themes: saved } = await themes.list();
+```
+
+Pass the same adapter to `createSettings` and `createThemeLibrary`. Reserve
+`draft` and `theme.*` for the library. The asynchronous library also supports
+`readDraft`, `writeDraft`, `remove` and `importArchive`. One archive merge uses
+a single transaction. Existing synchronous `createThemeStorage(storage, namespace)`
+calls keep working and use the browser adapter internally.
+
 ## Portable themes
 
 Open **Theme** in the playground. Try **Import JSON** with

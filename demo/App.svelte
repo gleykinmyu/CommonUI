@@ -14,6 +14,7 @@
     SelectField,
     createTheme,
     createThemeStorage,
+    createBrowserAdapter,
     validateTheme,
     type PropertySpec,
   } from '@gleykinmyu/common-ui';
@@ -33,7 +34,7 @@
   let active = $state(0);
   function openStore() {
     try {
-      return createThemeStorage(window.localStorage, 'commonui.demo.v1');
+      return createThemeStorage(createBrowserAdapter(window.localStorage, 'commonui.demo.v1'));
     } catch {
       return null;
     }
@@ -196,7 +197,7 @@
           </button>
         {/each}
       </nav>
-      <p>v0.7.0 · Svelte 5</p>
+      <p>v0.8.0 · Svelte 5</p>
     </aside>
     <main>
       <div class="heading">
