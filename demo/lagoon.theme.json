@@ -1,0 +1,60 @@
+{
+  "format": "commonui.theme",
+  "version": 1,
+  "name": "Lagoon",
+  "mode": "auto",
+  "density": "compact",
+  "typography": {
+    "family": "sans",
+    "weight": 500,
+    "size": 17,
+    "lineHeight": 1.4
+  },
+  "layout": {
+    "height": 44,
+    "space": 16,
+    "radius": 16
+  },
+  "states": {
+    "hoverOpacity": 0.14,
+    "pressedOpacity": 0.32,
+    "disabledOpacity": 0.52,
+    "busyOpacity": 0.82
+  },
+  "light": {
+    "surface": "#fafffd",
+    "text": "#133b40",
+    "muted": "#e2f1ee",
+    "border": "#abcac3",
+    "accent": "#00685f",
+    "onAccent": "#ffffff",
+    "success": "#097553",
+    "warning": "#a35b00",
+    "danger": "#b42334",
+    "onDanger": "#ffffff",
+    "focus": "#00776b",
+    "selected": "#743466",
+    "selectedText": "#ffffff",
+    "hover": "#162c5f",
+    "pressed": "#081128",
+    "followAccent": false
+  },
+  "dark": {
+    "surface": "#0d2528",
+    "text": "#dbf6f3",
+    "muted": "#173739",
+    "border": "#335755",
+    "accent": "#72dfca",
+    "onAccent": "#002e2a",
+    "success": "#75d6af",
+    "warning": "#ffc069",
+    "danger": "#ff97a0",
+    "onDanger": "#4e0b19",
+    "focus": "#73e5d2",
+    "selected": "#f6c580",
+    "selectedText": "#322007",
+    "hover": "#ffffff",
+    "pressed": "#ffffff",
+    "followAccent": false
+  }
+}

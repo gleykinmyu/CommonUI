@@ -12,13 +12,10 @@
     createHistory,
     PropertyInspector,
     SelectField,
-    ColorSwatches,
-    SegmentedControl,
-    RangeField,
-    Switch,
-    StatusBadge,
+    createTheme,
     type PropertySpec,
   } from '@gleykinmyu/common-ui';
+  import ThemeEditor from './ThemeEditor.svelte';
   import Files from './Files.svelte';
   import Basics from '../tests/Example.svelte';
 
@@ -32,26 +29,9 @@
     ['Basics', 'Controls & dialogs', 'M3 7h5M12 7h9M3 17h9M16 17h5M8 4v6h4V4ZM12 14v6h4v-6Z'],
   ];
   let active = $state(0);
-  let theme = $state('light'),
-    density = $state('regular'),
-    accent = $state('#3152c6'),
-    radius = $state(10);
+  let theme = $state(createTheme());
   const options = (names: string[]) =>
     names.map((label) => ({ label, value: label.toLowerCase() }));
-  const colors = ['#3152c6', '#097365', '#a53944', '#7440b5', '#8a5200'].map((color, i) => ({
-    color,
-    value: color,
-    label: ['Indigo', 'Teal', 'Berry', 'Violet', 'Ochre'][i],
-  }));
-
-  let selectionColor = $state('auto');
-  let strength = $state(24);
-  let dim = $state(48);
-  let toggled = $state(true);
-  const selectionColors = [
-    { label: 'Follow accent', value: 'auto', color: 'transparent' },
-    ...colors.map((c) => ({ ...c, label: 'Selection ' + c.label })),
-  ];
   let tracks = $state([
     { id: 'one', name: 'First light', duration: 186 },
     { id: 'two', name: 'Satellites', duration: 221 },
@@ -158,19 +138,7 @@
   }
 </script>
 
-<ThemeProvider
-  mode={theme === 'dark' ? 'dark' : theme === 'auto' ? 'auto' : 'light'}
-  density={density === 'touch' ? 'touch' : density === 'compact' ? 'compact' : 'regular'}
-  {accent}
-  onAccent="white"
-  states={{
-    selected: selectionColor === 'auto' ? accent : selectionColor,
-    selectedText: 'white',
-    disabledOpacity: dim / 100,
-    pressed: 'light-dark(rgb(8 17 40 / ' + strength + '%),rgb(255 255 255 / ' + strength + '%))',
-  }}
-  radius={radius + 'px'}
->
+<ThemeProvider {theme}>
   <div class="layout">
     <aside>
       <header><i></i>CommonUI</header>
@@ -188,13 +156,15 @@
           </button>
         {/each}
       </nav>
-      <p>v0.4.0 · Svelte 5</p>
+      <p>v0.5.0 · Svelte 5</p>
     </aside>
     <main>
       <div class="heading">
         <h1>{pages[active][1]}</h1>
-        <Button variant="secondary" onclick={() => (theme = theme === 'dark' ? 'light' : 'dark')}
-          >{theme === 'dark' ? 'Light' : 'Dark'} mode</Button
+        <Button
+          variant="secondary"
+          onclick={() => (theme.mode = theme.mode === 'dark' ? 'light' : 'dark')}
+          >{theme.mode === 'dark' ? 'Light' : 'Dark'} mode</Button
         >
       </div>
       <div hidden={active !== 0} class="box"><Files /></div>
@@ -315,64 +285,7 @@
           </section>
         </div>
       {:else if active === 5}
-        <div class="columns">
-          <section class="box settings">
-            <SegmentedControl
-              label="Appearance"
-              options={options(['Light', 'Dark', 'Auto'])}
-              bind:value={theme}
-            />
-            <SegmentedControl
-              label="Density"
-              options={options(['Compact', 'Regular', 'Touch'])}
-              bind:value={density}
-            />
-            <ColorSwatches label="Accent" options={colors} bind:value={accent} />
-            <RangeField
-              label="Corner radius"
-              max={24}
-              bind:value={radius}
-              format={(n) => n + ' px'}
-            />
-          </section>
-          <section class="box settings">
-            <h2>Interaction states</h2>
-            <ColorSwatches
-              label="Selection"
-              options={selectionColors}
-              bind:value={selectionColor}
-            />
-            <RangeField
-              label="Press intensity"
-              min={10}
-              max={60}
-              bind:value={strength}
-              format={(n) => n + '%'}
-            />
-            <RangeField
-              label="Disabled opacity"
-              min={25}
-              max={85}
-              bind:value={dim}
-              format={(n) => n + '%'}
-            />
-            <div class="tools">
-              <Button
-                variant="secondary"
-                aria-pressed={toggled}
-                onclick={() => (toggled = !toggled)}>Toggle</Button
-              >
-              <Button disabled>Disabled</Button>
-              <Button busy>Busy</Button>
-            </div>
-            <div class="tools">
-              <Button>Primary</Button><Button variant="secondary">Secondary</Button>
-            </div>
-            <Switch label="Show details" checked />
-            <div><StatusBadge label="Ready" tone="success" /></div>
-            <SelectField label="Display" options={options(['List', 'Grid'])} value="list" />
-          </section>
-        </div>
+        <ThemeEditor bind:theme />
       {:else if active === 6}
         <section class="box"><Basics /></section>
       {/if}
@@ -511,11 +424,6 @@
   .tools {
     margin-bottom: 1rem;
     flex-wrap: wrap;
-  }
-  .settings {
-    display: grid;
-    gap: 1.4rem;
-    align-content: start;
   }
   hr {
     margin: 1.3rem 0;

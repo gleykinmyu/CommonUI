@@ -37,7 +37,7 @@
     border-color: var(--cui-border, #8794a7);
   }
   button[data-variant='danger'] {
-    color: white;
+    color: var(--cui-on-danger, white);
     background: var(--cui-danger, #b42334);
   }
   button:enabled:hover { filter: var(--cui-hover-filter,brightness(.94)); }

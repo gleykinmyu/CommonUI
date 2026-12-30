@@ -167,6 +167,52 @@ See [the playground source](demo/App.svelte) for examples of all five groups.
 Use separate theme scopes when different parts of a page need different colors.
 The density variables `--cui-space` and `--cui-height` affect supporting controls.
 
+## Portable themes
+
+Open **Theme** in the playground. Try **Import JSON** with
+[Lagoon](demo/lagoon.theme.json), or edit [Indigo](src/lib/indigo.theme.json).
+Quick colors update both palettes. Day colors and Night colors edit them separately.
+Use **Export JSON** to save before reloading. **Reset theme** restores Indigo.
+Files are processed locally. Invalid imports leave the current theme intact.
+
+```svelte
+<script lang="ts">
+  import { ThemeProvider, Button, createTheme, parseTheme, serializeTheme }
+    from '@gleykinmyu/common-ui';
+
+  let theme = $state(createTheme());
+  function load(source: string) {
+    theme = parseTheme(source);
+  }
+  function save() {
+    return serializeTheme(theme);
+  }
+</script>
+
+<ThemeProvider {theme}>
+  <Button>Continue</Button>
+</ThemeProvider>
+```
+
+Handle thrown errors at the application boundary. For parsed data, call
+`validateTheme(value)` to assert the exported `Theme` type before use.
+`createTheme()` returns a fresh editable copy. Explicit provider props override
+the corresponding theme settings within that subtree.
+
+The [v1 JSON Schema](src/lib/theme-v1.schema.json) defines required fields and ranges.
+Use UTF-8 up to 32 KiB, `format: "commonui.theme"` and `version: 1`.
+Extra fields and unsupported versions are rejected.
+
+- `mode` selects light, dark or auto (system preference). Both palettes contain
+  six-digit HEX colors. Set `followAccent` to use the accent pair for selection.
+- `states` controls hover and press overlays and disabled and busy opacity.
+  Focus and selection colors belong to each palette.
+- `typography` selects a local system, sans, serif or mono stack, base size,
+  weight and unitless line height. No fonts are downloaded.
+- `layout` gives height, spacing and radius in pixels. Compact, regular and
+  touch densities scale base font size, height and spacing by 0.875, 1 and 1.125.
+  Check contrast in both modes before distributing a theme.
+
 ## Interaction states
 
 Use one `ThemeProvider` to change the entire subtree. Resting styles come from

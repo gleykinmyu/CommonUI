@@ -23,3 +23,4 @@ export { default as SelectField } from './SelectField.svelte';
 export { default as StatusBadge } from './StatusBadge.svelte';
 export { default as Switch } from './Switch.svelte';
 export { default as Tabs } from './Tabs.svelte';
+export { createTheme, validateTheme, parseTheme, serializeTheme, maxThemeBytes } from './theme.js';

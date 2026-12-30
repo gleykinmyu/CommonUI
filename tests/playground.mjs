@@ -225,6 +225,52 @@ try {
     await p.mouse.up();
     await click('Dark mode');
     await fits();
+    await p.getByRole('radio', { name: 'Night colors' }).check();
+    await p.getByLabel('Surface', { exact: true }).fill('#151621');
+    await p.getByLabel('Theme name').fill('Demo 05');
+    await p.getByLabel('Font family').selectOption('mono');
+    const save = async () => {
+      const [download] = await Promise.all([p.waitForEvent('download'), click('Export JSON')]);
+      return JSON.parse(await readFile(await download.path(), 'utf8'));
+    };
+    const original = await save();
+    assert.equal(original.name, 'Demo 05');
+    assert.equal(original.dark.surface, '#151621');
+    assert.equal(original.typography.family, 'mono');
+    assert.equal(original.mode, 'dark');
+    assert.equal(original.states.disabledOpacity, 0.85);
+    await p.reload();
+    await click('Theme');
+    const load = async (buffer) => {
+      const [picker] = await Promise.all([p.waitForEvent('filechooser'), click('Import JSON')]);
+      await picker.setFiles({ name: 'demo.json', mimeType: 'application/json', buffer });
+    };
+    await load(Buffer.from(JSON.stringify(original)));
+    await p.getByText('Imported Demo 05', { exact: true }).waitFor();
+    assert.deepEqual(await save(), original);
+    assert.equal(await css(btn('Disabled'), 'opacity'), '0.85');
+    for (const buffer of [
+      Buffer.from(JSON.stringify({ ...original, version: 42 })),
+      Buffer.from('{'),
+      Buffer.alloc(32769),
+      Buffer.from([255]),
+    ]) {
+      await load(buffer);
+      await p.getByRole('alert').filter({ hasText: 'Import failed' }).waitFor();
+      assert.deepEqual(await save(), original);
+    }
+    await load(await readFile('demo/lagoon.theme.json'));
+    await p.getByText('Imported Lagoon', { exact: true }).waitFor();
+    for (const [colorScheme, color] of [
+      ['dark', 'rgb(114, 223, 202)'],
+      ['light', 'rgb(0, 104, 95)'],
+    ]) {
+      await p.emulateMedia({ colorScheme });
+      assert.equal(await css(btn('Primary'), 'backgroundColor'), color);
+    }
+    await fits();
+    await click('Reset theme');
+    assert.equal((await save()).name, 'Indigo');
     await click('Files');
     await fits();
     await click('Basics');

@@ -1,0 +1,231 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CommonUI theme v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "name",
+    "mode",
+    "density",
+    "typography",
+    "layout",
+    "states",
+    "light",
+    "dark"
+  ],
+  "properties": {
+    "format": {
+      "const": "commonui.theme"
+    },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^(?!.*[\\u0000-\\u001F\\u007F])(?=.*\\S)"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "light",
+        "dark",
+        "auto"
+      ]
+    },
+    "density": {
+      "type": "string",
+      "enum": [
+        "compact",
+        "regular",
+        "touch"
+      ]
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "size",
+        "weight",
+        "lineHeight"
+      ],
+      "properties": {
+        "family": {
+          "type": "string",
+          "enum": [
+            "system",
+            "sans",
+            "serif",
+            "mono"
+          ]
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 24
+        },
+        "weight": {
+          "type": "integer",
+          "enum": [
+            400,
+            500,
+            600,
+            700
+          ]
+        },
+        "lineHeight": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 2
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "height",
+        "space",
+        "radius"
+      ],
+      "properties": {
+        "height": {
+          "type": "integer",
+          "minimum": 28,
+          "maximum": 64
+        },
+        "space": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 24
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        }
+      }
+    },
+    "states": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hoverOpacity",
+        "pressedOpacity",
+        "disabledOpacity",
+        "busyOpacity"
+      ],
+      "properties": {
+        "hoverOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.6
+        },
+        "pressedOpacity": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 0.6
+        },
+        "disabledOpacity": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 0.85
+        },
+        "busyOpacity": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 1
+        }
+      }
+    },
+    "light": {
+      "$ref": "#/definitions/palette"
+    },
+    "dark": {
+      "$ref": "#/definitions/palette"
+    }
+  },
+  "definitions": {
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "surface",
+        "text",
+        "muted",
+        "border",
+        "accent",
+        "onAccent",
+        "success",
+        "warning",
+        "danger",
+        "onDanger",
+        "focus",
+        "selected",
+        "selectedText",
+        "hover",
+        "pressed",
+        "followAccent"
+      ],
+      "properties": {
+        "surface": {
+          "$ref": "#/definitions/color"
+        },
+        "text": {
+          "$ref": "#/definitions/color"
+        },
+        "muted": {
+          "$ref": "#/definitions/color"
+        },
+        "border": {
+          "$ref": "#/definitions/color"
+        },
+        "accent": {
+          "$ref": "#/definitions/color"
+        },
+        "onAccent": {
+          "$ref": "#/definitions/color"
+        },
+        "success": {
+          "$ref": "#/definitions/color"
+        },
+        "warning": {
+          "$ref": "#/definitions/color"
+        },
+        "danger": {
+          "$ref": "#/definitions/color"
+        },
+        "onDanger": {
+          "$ref": "#/definitions/color"
+        },
+        "focus": {
+          "$ref": "#/definitions/color"
+        },
+        "selected": {
+          "$ref": "#/definitions/color"
+        },
+        "selectedText": {
+          "$ref": "#/definitions/color"
+        },
+        "hover": {
+          "$ref": "#/definitions/color"
+        },
+        "pressed": {
+          "$ref": "#/definitions/color"
+        },
+        "followAccent": {
+          "type": "boolean"
+        }
+      }
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "maxLength": 7
+    }
+  }
+}
