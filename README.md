@@ -52,6 +52,11 @@ npm install github:gleykinmyu/CommonUI#main
 | ConfirmDialog | Use `bind:open`, `title`, `message`, `confirmLabel`, `cancelLabel` and `onconfirm`. Cancel receives focus first. Cancel and Escape call the optional `oncancel`. Use `danger` for destructive actions. |
 | Notice | Inline message with the same tones as StatusBadge. Pass both `ondismiss` and `dismissLabel` for a close button. The parent controls visibility. |
 
+For a button that opens a modal, set `aria-haspopup="dialog"`. The button
+takes focus before opening so browsers can return focus when the modal closes.
+Give each dialog a visible title and use an explicit cancel action for destructive
+operations.
+
 ### Preview and commit
 
 Keep the editing value separate from the last saved value. A pointer drag can generate many input events before one change. Keyboard steps can each emit a change.
@@ -500,6 +505,33 @@ Use Node.js 22.12+ and npm. Run `npm ci`, `npm run check` and `npm test`.
 Tests build the sample form and run it in a locally installed Edge browser.
 Set `BROWSER_CHANNEL=chrome` or `BROWSER_PATH` for a different Chromium executable.
 Run `npx vite` and open `/tests/index.html` to try the form.
+
+### Browser and accessibility checks
+
+Run `npm test` for the default Edge suite. For additional engines, install
+the Playwright builds with `npx playwright-core install firefox webkit`.
+After building the examples and demo, set `ENGINE` to `firefox` or `webkit`
+and run `npm run test:browser`. The engine selector applies to the component,
+playground and accessibility tests. The following commands use PowerShell.
+
+```powershell
+$env:ENGINE = 'firefox'
+npm run test:browser
+$env:ENGINE = 'webkit'
+npm run test:browser
+Remove-Item Env:ENGINE
+```
+
+`npm run test:a11y` scans the built playground in both palettes with axe-core,
+including the file picker, a selection and the confirmation dialog. It also
+checks focus restoration and page width at 320 CSS pixels. These checks
+complement keyboard tests. Before release, review with a screen reader and
+check zoom, focus visibility and reading order manually.
+
+For native Safari, dispatch **Safari on macOS** in GitHub Actions or run
+`node tests/safari.mjs` on a Mac with Safari remote automation enabled
+after `npm run demo`. This uses SafariDriver. The standalone Playwright
+WebKit suite runs separately.
 
 Before a release, run `npm run test:consumer`. It installs the local tarball
 in temporary projects with the minimum and development Svelte versions.

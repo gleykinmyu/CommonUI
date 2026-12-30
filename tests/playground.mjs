@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import {launch} from './launch.mjs';
 import { pathToFileURL } from 'node:url';
 import { readFile, mkdtemp, mkdir, writeFile, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const browser = await chromium.launch(
-  process.env.BROWSER_PATH
-    ? { executablePath: process.env.BROWSER_PATH }
-    : { channel: process.env.BROWSER_CHANNEL || 'msedge' },
-);
+const browser=await launch();
 const temp = await mkdtemp(join(tmpdir(), 'ui-example-'));
 try {
   await mkdir(join(temp, 'nested'));

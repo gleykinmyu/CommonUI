@@ -75,7 +75,7 @@ try {
     "return [...document.querySelectorAll('main button')].find(b=>b.textContent.trim().startsWith('Open document'))",
   );
   await call('/element/' + picker['element-6066-11e4-a52e-4f735466cecf'] + '/click', {});
-  await until("document.querySelector('dialog[open] input[type=checkbox]')");
+  await until("document.querySelector('dialog[open] li input[type=checkbox]')");
   await click('dialog[open] li input[type=checkbox]');
   assert.equal(
     await execute("return document.querySelectorAll('dialog[open] li input:checked').length"),
@@ -94,7 +94,8 @@ try {
     ],
   });
   await until("!document.querySelector('dialog[open]')");
-  console.log('PASS picker and Escape');
+  await until("document.activeElement.textContent.trim().startsWith('Open document')");
+  console.log('PASS picker, Escape and focus restoration');
   await click(nav('Theme'));
   await click('.heading button');
   await until("document.querySelector('[data-cui-theme]').dataset.mode==='dark'");

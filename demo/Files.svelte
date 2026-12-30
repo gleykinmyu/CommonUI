@@ -186,7 +186,7 @@
     bind:this={upload}
     onchange={() => store(upload)}
   />
-  <Button onclick={() => (picker = true)}>Open document…</Button>
+  <Button aria-haspopup="dialog" onclick={() => (picker = true)}>Open document…</Button>
   <Button variant="secondary" onclick={() => folders.click()}>Open folder</Button>
   <Button variant="secondary" onclick={() => files.click()}>Choose files</Button>
   {#if local}<Button
@@ -234,8 +234,10 @@
           upload.click();
         }}>Upload</Button
       >
-      <Button variant="secondary" onclick={() => start('New folder', items, folder, refresh)}
-        >New folder</Button
+      <Button
+        aria-haspopup="dialog"
+        variant="secondary"
+        onclick={() => start('New folder', items, folder, refresh)}>New folder</Button
       >
     {/if}
   {/snippet}
@@ -244,9 +246,11 @@
       <button
         data-cui
         class="more"
+        aria-haspopup="dialog"
         type="button"
         aria-label={'Actions for ' + row.name}
-        onclick={() => {
+        onclick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
           entry = row;
           dest = folder;
           reload = refresh;

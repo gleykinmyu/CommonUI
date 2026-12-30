@@ -48,12 +48,12 @@
   <ColorSwatches label="Accent" options={palette} bind:value={color} />
   <LevelMeter label="Reading" value={enabled ? volume : null} min={-20} max={75}
     format={n => n + ' units'} unavailable="No data" />
-  <Button onclick={() => modal = true}>Details</Button>
+  <Button aria-haspopup="dialog" onclick={() => modal = true}>Details</Button>
   <Dialog bind:open={modal} title="Details">
     Example content
     {#snippet actions()}<Button onclick={() => modal = false}>Close</Button>{/snippet}
   </Dialog>
-  <Button onclick={() => confirm = true}>Remove</Button>
+  <Button aria-haspopup="dialog" onclick={() => confirm = true}>Remove</Button>
   <ConfirmDialog bind:open={confirm} title="Remove item?" message="This cannot be undone."
     confirmLabel="Proceed" cancelLabel="Cancel" danger
     onconfirm={() => accepted++} oncancel={() => cancelled++} />

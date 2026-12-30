@@ -295,12 +295,12 @@
       </label>
     {/if}
     <span>{sorted.length} {t.items}</span>
-    {#if picking && selection.length}<button
-        data-cui
-        type="button"
-        aria-label={t.clear}
-        onclick={() => choose([])}>{selection.length} {t.selected} ×</button
-      >{/if}
+    {#if picking}
+      <span role="status">{selection.length} {t.selected}</span>
+      {#if selection.length}
+        <button data-cui type="button" onclick={() => choose([])}>{t.clear}</button>
+      {/if}
+    {/if}
     {#if !picking && !busy && !failed}{@render actions?.(selection, folder, refresh)}{/if}
   </div>
   <div aria-busy={busy}>

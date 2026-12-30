@@ -22,6 +22,7 @@
     store: ReturnType<typeof createThemeStorage> | null;
     apply: (t: Theme, restored?: boolean) => void;
   } = $props();
+  const libraryId = $props.id();
   const presets = [createTheme(), parseTheme(JSON.stringify(lagoon))];
   let saved = $state<Theme[]>([]);
   let warning = $state('');
@@ -195,6 +196,7 @@
         <button
           class="apply"
           aria-label={'Apply ' + item.name}
+          aria-describedby={libraryId + '-' + i}
           onclick={() => {
             status = '';
             apply(parseTheme(serializeTheme(item)));
@@ -203,16 +205,17 @@
           <span class="samples" aria-hidden="true">
             {#each [item.light, item.dark] as palette}
               <span style:background={palette.surface} style:color={palette.text}
-                >Aa<i style:background={palette.accent}></i><i
+                ><i style:background={palette.accent}></i><i
                   style:background={palette.followAccent ? palette.accent : palette.selected}
                 ></i></span
               >
             {/each}
           </span>
-          <strong>{item.name}</strong><small
-            >{i < 2 ? 'Preset' : 'Saved'} · {item.mode} · {item.density}</small
-          >
+          <strong>{item.name}</strong>
         </button>
+        <small id={libraryId + '-' + i}
+          >{i < 2 ? 'Preset' : 'Saved'} · {item.mode} · {item.density}</small
+        >
         {#if i >= 2}<button
             class="remove"
             aria-label={'Delete ' + item.name}
@@ -307,6 +310,13 @@
     overflow: hidden;
     border: 1px solid var(--cui-border);
     margin-bottom: 0.25rem;
+  }
+  .samples span::before {
+    content: 'Aa';
+  }
+  .card small {
+    padding: 0 0.6rem 0.6rem;
+    overflow-wrap: anywhere;
   }
   .samples span {
     display: flex;

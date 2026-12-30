@@ -1,16 +1,12 @@
 import { checkControls } from './controls.mjs';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import {launch} from './launch.mjs';
 import { preview } from 'vite';
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
-  browser = await chromium.launch(
-    process.env.BROWSER_PATH
-      ? { executablePath: process.env.BROWSER_PATH }
-      : { channel: process.env.BROWSER_CHANNEL || 'msedge' },
-  );
+  browser=await launch();
   for (const width of [360, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 720 } });
     const errors = [];

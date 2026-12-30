@@ -7,10 +7,15 @@
   };
 
   let { variant = 'primary', busy = false, type = 'button', disabled,
-    children, ...rest }: Props = $props();
+    children, onclick, ...rest }: Props = $props();
 </script>
 
-<button data-cui {...rest} {type} disabled={busy || disabled} aria-busy={busy} data-variant={variant}>
+<button data-cui {...rest} onclick={(event) => {
+  // WebKit may leave a pointer-activated dialog trigger unfocused.
+  const trigger = event.currentTarget;
+  if (trigger.getAttribute('aria-haspopup') === 'dialog') trigger.focus({ preventScroll: true });
+  onclick?.call(trigger, event);
+}} {type} disabled={busy || disabled} aria-busy={busy} data-variant={variant}>
   {#if busy}<span aria-hidden="true"></span>{/if}
   {@render children?.()}
 </button>
