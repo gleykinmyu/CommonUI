@@ -188,6 +188,34 @@ try {
     assert.equal(await title.inputValue(), 'Caption');
     await fits();
     await click('Theme');
+    await p.evaluate(() => {
+      window.draftWrites = 0;
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'commonui.demo.v1.draft') window.draftWrites++;
+        return original.call(this, key, value);
+      };
+    });
+    const nameField = p.getByLabel('Theme name');
+    await nameField.evaluate(async (input) => {
+      for (let n = 1; n <= 25; n++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        input.value = 'Burst ' + n;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+    await p.getByText(/Draft pending/).waitFor();
+    assert.equal(await p.evaluate(() => window.draftWrites), 0);
+    await p.getByText('Draft saved locally').waitFor();
+    assert.equal(await p.evaluate(() => window.draftWrites), 1);
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.getItem('commonui.demo.v1.draft')).name),
+      'Burst 25',
+    );
+    console.log('PASS 25 edits in separate tasks, one draft write', width);
+    await nameField.fill('Manual');
+    await click('Save draft now');
+    assert.equal(await p.evaluate(() => window.draftWrites), 2);
     await p.getByRole('radio', { name: 'Dark', exact: true }).check();
     await p.getByRole('radio', { name: 'Touch' }).check();
     await p.getByRole('radio', { name: 'Teal', exact: true }).check();
@@ -274,9 +302,11 @@ try {
     await p.getByLabel(/Restore draft/).check();
     p.once('dialog', (d) => d.accept());
     await click('Merge library');
+    await nameField.fill('Edited after restore');
+    await click('Save draft now');
     await p.reload();
     await click('Theme');
-    assert.deepEqual(await save(), archive.draft);
+    assert.deepEqual(await save(), { ...archive.draft, name: 'Edited after restore' });
     await click('Apply Demo 05');
     await p.reload();
     await click('Theme');
@@ -338,6 +368,9 @@ try {
     await fits();
     await click('Reset theme');
     assert.equal((await save()).name, 'Indigo');
+    await nameField.fill('Pending conflict');
+    await p.evaluate(() => localStorage.setItem('commonui.demo.v1.draft', '{'));
+    await p.getByText(/Draft changed elsewhere/).waitFor();
     await click('Files');
     await fits();
     await click('Basics');

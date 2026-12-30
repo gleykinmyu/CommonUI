@@ -225,6 +225,71 @@ related edits in a transaction and debounce frequent input in the application.
 The adapter queues operations, including reads, across clients sharing that
 instance. A failed operation leaves the queue available for subsequent calls.
 
+### Bind a Svelte 5 setting
+
+Create the binding during component initialization. The demo uses the same
+binding for the live theme draft with `prepareThemeStorage` and `validateTheme`.
+
+```svelte
+<script lang="ts">
+  import { bindSetting, createBrowserAdapter } from '@gleykinmyu/common-ui';
+
+  const adapter = typeof window === 'undefined'
+    ? null
+    : createBrowserAdapter(window.localStorage, 'example.v1');
+  const layout = bindSetting(adapter, 'layout', { sidebar: 280 }, {
+    delay: 350,
+    validate(value) {
+      if (!value || typeof value !== 'object' || !('sidebar' in value)
+          || typeof value.sidebar !== 'number' || !Number.isFinite(value.sidebar))
+        throw Error('Invalid sidebar width');
+    }
+  });
+</script>
+
+<label>Width <input type="range" min="160" max="480" bind:value={layout.value.sidebar} /></label>
+<button onclick={() => layout.flush()}>Save now</button>
+<span role="status">{layout.status}</span>
+```
+
+Read and edit `value` directly, including nested properties. Edits restart a
+350 ms timer by default. An invalid edit leaves the last valid snapshot queued.
+The default value is not written on startup. Pass null for in-memory editing
+when storage is unavailable. Catch access errors when obtaining localStorage
+in restricted browsers.
+
+Await `ready` for asynchronous loading. An edit made while loading takes
+precedence over the incoming value. Watch `status` and `error` for failures.
+A failed initial transaction blocks writes. A malformed value can be replaced
+by a valid edit. If the stored value changes before a delayed write, the
+binding reports `conflict`. Keep a copy of local edits before reloading.
+Use `await layout.flush()` to retry a failed save or persist pending edits.
+A false result indicates the current edit is not saved. Components attempt
+a flush when hidden, on pagehide and on teardown. Await the flush before
+closing a desktop application because asynchronous writes may be interrupted.
+
+### Ordered migrations
+
+```ts
+import { migrateSettings } from '@gleykinmyu/common-ui/settings';
+
+await settings.transaction(view => migrateSettings(view, 'layoutSchema', [
+  v => {
+    const width = v.get('sidebarWidth');
+    if (typeof width === 'number' && v.get('layout') === undefined) {
+      v.set('layout', { sidebar: width });
+      v.remove('sidebarWidth');
+    }
+  }
+]));
+```
+
+Start at zero for absent version metadata. Append one synchronous step per
+version. Steps and the version key commit together. A thrown error discards
+the transaction. Unsupported newer versions fail before any changes.
+Use the same call inside a binding's synchronous `prepare(view)` callback
+to check the version before reads and writes.
+
 ### Themes on any adapter
 
 ```ts
@@ -236,7 +301,10 @@ const { themes: saved } = await themes.list();
 ```
 
 Pass the same adapter to `createSettings` and `createThemeLibrary`. Reserve
-`draft` and `theme.*` for the library. The asynchronous library also supports
+`draft`, `theme.*` and `themeSchema` for the library. Initial access records
+schema 1. The upgrade preserves canonical keys and moves valid noncanonical
+names only when their destination is free. Unreadable and conflicting records
+are left untouched. Named saves and archive merges remain immediate. The asynchronous library also supports
 `readDraft`, `writeDraft`, `remove` and `importArchive`. One archive merge uses
 a single transaction. Existing synchronous `createThemeStorage(storage, namespace)`
 calls keep working and use the browser adapter internally.

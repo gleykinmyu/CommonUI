@@ -20,7 +20,7 @@
   }: {
     theme: Theme;
     store: ReturnType<typeof createThemeStorage> | null;
-    apply: (t: Theme) => void;
+    apply: (t: Theme, restored?: boolean) => void;
   } = $props();
   const presets = [createTheme(), parseTheme(JSON.stringify(lagoon))];
   let saved = $state<Theme[]>([]);
@@ -88,7 +88,7 @@
       return;
     try {
       const result = store.importArchive(pending, { replace, restoreDraft });
-      if (restoreDraft && pending.draft) apply(parseTheme(serializeTheme(pending.draft)));
+      if (restoreDraft && pending.draft) apply(parseTheme(serializeTheme(pending.draft)), true);
       status = 'Imported: ' + result.imported + ' · Skipped: ' + result.skipped;
       pending = null;
     } catch (error) {

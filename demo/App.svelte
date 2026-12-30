@@ -16,6 +16,8 @@
     createThemeStorage,
     createBrowserAdapter,
     validateTheme,
+    bindSetting,
+    prepareThemeStorage,
     type PropertySpec,
   } from '@gleykinmyu/common-ui';
   import ThemeEditor from './ThemeEditor.svelte';
@@ -32,45 +34,36 @@
     ['Basics', 'Controls & dialogs', 'M3 7h5M12 7h9M3 17h9M16 17h5M8 4v6h4V4ZM12 14v6h4v-6Z'],
   ];
   let active = $state(0);
-  function openStore() {
+  function openAdapter() {
     try {
-      return createThemeStorage(createBrowserAdapter(window.localStorage, 'commonui.demo.v1'));
+      return createBrowserAdapter(window.localStorage, 'commonui.demo.v1');
     } catch {
       return null;
     }
   }
-  const store = openStore();
-  let saveStatus = $state('Autosave unavailable · export JSON to keep changes');
-  function restore() {
-    try {
-      const draft = store?.readDraft();
-      if (store) saveStatus = draft ? 'Draft restored' : 'Autosave on';
-      return draft ?? createTheme();
-    } catch {
-      saveStatus = 'Draft unreadable · edit to start a new draft';
-      return createTheme();
-    }
-  }
-  const initial = restore();
-  let theme = $state(initial);
-  let previous = JSON.stringify(initial);
-  $effect(() => {
-    const current = JSON.stringify(theme);
-    if (!store || current === previous) return;
-    previous = current;
-    try {
-      validateTheme(theme);
-    } catch {
-      saveStatus = 'Draft paused · enter a valid name';
-      return;
-    }
-    try {
-      store.writeDraft(theme);
-      saveStatus = 'Draft saved locally';
-    } catch {
-      saveStatus = 'Draft not saved · export JSON to keep changes';
-    }
+  const adapter = openAdapter();
+  const store = adapter ? createThemeStorage(adapter) : null;
+  const draft = bindSetting(adapter, 'draft', createTheme(), {
+    delay: 350,
+    validate: validateTheme,
+    prepare: prepareThemeStorage,
   });
+  const saveStatus = $derived(
+    {
+      offline: 'Autosave unavailable · export JSON to keep changes',
+      loading: 'Loading draft…',
+      restored: 'Draft restored',
+      ready: 'Autosave on · 350 ms',
+      unreadable: 'Draft unreadable · edit to start a new draft',
+      pending: 'Draft pending · 350 ms',
+      saving: 'Saving draft…',
+      saved: 'Draft saved locally',
+      invalid: 'Draft paused · enter a valid name',
+      error: 'Draft not saved · export JSON to keep changes',
+      conflict: 'Draft changed elsewhere · export your edits before reloading',
+      blocked: 'Storage unavailable or unsupported version · export JSON to keep changes',
+    }[draft.status],
+  );
   const options = (names: string[]) =>
     names.map((label) => ({ label, value: label.toLowerCase() }));
   let tracks = $state([
@@ -179,7 +172,7 @@
   }
 </script>
 
-<ThemeProvider {theme}>
+<ThemeProvider theme={draft.value}>
   <div class="layout">
     <aside>
       <header><i></i>CommonUI</header>
@@ -197,15 +190,15 @@
           </button>
         {/each}
       </nav>
-      <p>v0.8.0 · Svelte 5</p>
+      <p>v0.9.0 · Svelte 5</p>
     </aside>
     <main>
       <div class="heading">
         <h1>{pages[active][1]}</h1>
         <Button
           variant="secondary"
-          onclick={() => (theme.mode = theme.mode === 'dark' ? 'light' : 'dark')}
-          >{theme.mode === 'dark' ? 'Light' : 'Dark'} mode</Button
+          onclick={() => (draft.value.mode = draft.value.mode === 'dark' ? 'light' : 'dark')}
+          >{draft.value.mode === 'dark' ? 'Light' : 'Dark'} mode</Button
         >
       </div>
       <div hidden={active !== 0} class="box"><Files /></div>
@@ -326,7 +319,13 @@
           </section>
         </div>
       {:else if active === 5}
-        <ThemeEditor bind:theme {store} {saveStatus} />
+        <ThemeEditor
+          bind:theme={draft.value}
+          flush={draft.flush}
+          canFlush={draft.status === 'error' || draft.status === 'pending'}
+          {store}
+          {saveStatus}
+        />
       {:else if active === 6}
         <section class="box"><Basics /></section>
       {/if}

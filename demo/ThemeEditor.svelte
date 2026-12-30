@@ -22,14 +22,19 @@
     theme = $bindable(),
     store,
     saveStatus,
+    flush,
+    canFlush,
   }: {
     theme: Theme;
     store: ReturnType<typeof createThemeStorage> | null;
     saveStatus: string;
+    flush: () => Promise<boolean>;
+    canFlush: boolean;
   } = $props();
-  function apply(next: Theme) {
+  function apply(next: Theme, restored = false) {
     revision++;
     theme = next;
+    if (restored) void flush();
     side = next.mode === 'dark' ? 'dark' : 'light';
     feedback('Applied ' + next.name);
   }
@@ -144,6 +149,7 @@
     <button class="reset" type="button" onclick={reset}>Reset theme</button>
   </div>
   <span class="autosave" role="status">{saveStatus}</span>
+  <Button disabled={!canFlush} variant="secondary" onclick={() => flush()}>Save draft now</Button>
   {#if message}<span role={invalid ? 'alert' : 'status'}>{message}</span>{/if}
 </section>
 

@@ -32,14 +32,19 @@ try {
       ),
     );
   const before = await snapshot();
-  assert.equal(Object.keys(before).length, 2);
+  assert(before['commonui.demo.v1.theme.earlier']);
+  assert(before['commonui.demo.v1.draft']);
   await page.goto('about:blank');
   await copyFile('dist/demo/index.html', target);
   await page.goto(pathToFileURL(target).href);
   await click('Theme');
   await page.getByRole('button', { name: 'Export library' }).waitFor();
   assert.equal(await page.getByLabel('Theme name').inputValue(), 'Work in progress');
-  assert.deepEqual(await snapshot(), before);
+  const migrated = { ...before, 'commonui.demo.v1.themeSchema': '1' };
+  assert.deepEqual(await snapshot(), migrated);
+  await page.reload();
+  await click('Theme');
+  assert.deepEqual(await snapshot(), migrated);
   await click('Apply Earlier');
   assert.equal(await page.getByLabel('Theme name').inputValue(), 'Earlier');
   console.log('PASS in-place upgrade, saved theme and draft');

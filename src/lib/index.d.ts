@@ -10,8 +10,14 @@ export {
 } from './themeArchive.js';
 export type { ThemeArchive } from './themeArchive.js';
 export type { SettingsAdapter, SettingsView, JsonValue, Settings } from './settingsTypes.js';
-export { createSettings, createBrowserAdapter, createHttpAdapter } from './settings.js';
-export { createThemeStorage, createThemeLibrary } from './themeStorage.js';
+export { bindSetting } from './bindSetting.svelte.js';
+export {
+  migrateSettings,
+  createSettings,
+  createBrowserAdapter,
+  createHttpAdapter,
+} from './settings.js';
+export { prepareThemeStorage, createThemeStorage, createThemeLibrary } from './themeStorage.js';
 export { default as ThemeProvider } from './ThemeProvider.svelte';
 export { default as DataTable } from './DataTable.svelte';
 export { default as ReorderList } from './ReorderList.svelte';

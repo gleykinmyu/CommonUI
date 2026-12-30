@@ -50,7 +50,7 @@ try {
   );
   const url = 'http://127.0.0.1:' + server.address().port + '/preferences';
   const load = (name) => vite.ssrLoadModule('/src/lib/' + name + '.ts');
-  const { createSettings, createBrowserAdapter, createHttpAdapter } =
+  const { createSettings, createBrowserAdapter, createHttpAdapter, migrateSettings } =
     await import('@gleykinmyu/common-ui/settings');
   const { createFileAdapter } = await import('@gleykinmyu/common-ui/settings/file');
   const { createThemeLibrary, createThemeStorage } = await load('themeStorage');
@@ -79,6 +79,40 @@ try {
     );
     assert.deepEqual(await settings.keys(), []);
     assert.equal(await settings.get('missing'), undefined);
+    const upgrade = (steps) => settings.transaction((v) => migrateSettings(v, 'schema', steps));
+    const first = (v) => {
+      v.set('newKey', v.get('oldKey'));
+      v.remove('oldKey');
+    };
+    await settings.set('oldKey', 42);
+    await assert.rejects(
+      upgrade([
+        first,
+        () => {
+          throw Error('invalid migration');
+        },
+      ]),
+      /invalid migration/,
+    );
+    assert.equal(await settings.get('oldKey'), 42);
+    assert.equal(await settings.get('schema'), undefined);
+    assert.equal(await settings.get('newKey'), undefined);
+    const steps = [first, (v) => v.set('newKey', v.get('newKey') + 1)];
+    await upgrade(steps);
+    await upgrade(steps);
+    assert.equal(await settings.get('newKey'), 43);
+    assert.equal(await settings.get('schema'), 2);
+    await assert.rejects(upgrade([first]), /Unsupported settings version/);
+    await settings.set('theme.Earlier', { ...createTheme(), name: 'Earlier' });
+    const migrated = createThemeLibrary(adapter);
+    assert.equal((await migrated.list()).themes[0].name, 'Earlier');
+    assert.equal(await settings.get('theme.Earlier'), undefined);
+    assert.equal(await settings.get('themeSchema'), 1);
+    await migrated.remove('Earlier');
+    await settings.set('themeSchema', 9);
+    await assert.rejects(migrated.writeDraft(createTheme()), /Unsupported settings version/);
+    assert.equal(await settings.get('draft'), undefined);
+    await settings.set('themeSchema', 1);
     const layout = { width: 420, list: [null, 0, true, 'Окно'] };
     await settings.set('layout', layout);
     assert.deepEqual(await createSettings(open()).get('layout'), layout);

@@ -51,6 +51,26 @@ function stage(source, action) {
   }
   return { changes, result };
 }
+/** Run ordered upgrades inside the caller's transaction.
+ * @param {SettingsView} view
+ * @param {string} versionKey
+ * @param {readonly ((view: SettingsView)=>void)[]} steps
+ */
+export function migrateSettings(view, versionKey, steps) {
+  const stored = view.get(versionKey);
+  const from = stored === undefined ? 0 : stored;
+  if (typeof from !== 'number' || !Number.isSafeInteger(from) || from < 0 || from > steps.length)
+    throw Error('Unsupported settings version: ' + versionKey);
+  for (let index = from; index < steps.length; index++) {
+    const result = /** @type {unknown} */ (steps[index](view));
+    if (result && typeof result === 'object' && 'then' in result) {
+      Promise.resolve(result).catch(() => {});
+      throw Error('Migrations must be synchronous');
+    }
+    view.set(versionKey, index + 1);
+  }
+  return steps.length;
+}
 /** @param {Storage} storage
  * @returns {BrowserAdapter} */
 export function createBrowserAdapter(storage, namespace = 'commonui.v1') {

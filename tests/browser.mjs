@@ -43,7 +43,10 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.goto(new URL('/tests/index.html?async', server.resolvedUrls.local[0]).href);
     await button(/^Slow/).click();
-    await page.getByRole('region', { name: 'Remote' }).getByRole('button', { name: 'Up', exact: true }).click();
+    await page
+      .getByRole('region', { name: 'Remote' })
+      .getByRole('button', { name: 'Up', exact: true })
+      .click();
     await button('Complete stale read').click();
     await button(/^Retry/).click();
     await page.getByRole('alert').getByRole('button').click();
@@ -69,6 +72,16 @@ try {
     await button('Change mode').click();
     await button('Manage row').waitFor();
     assert.equal(await manager.getByRole('checkbox').count(), 0);
+    await page.goto(new URL('/tests/index.html?settings', server.resolvedUrls.local[0]).href);
+    await button('Edit').click();
+    await button('Load').click();
+    await button('Flush').click();
+    await page.getByText('error / 1 / 10').waitFor();
+    await button('Flush').click();
+    await page.getByText('saved / 1 / 1').waitFor();
+    await page.reload();
+    await button('Load').click();
+    await page.getByText('restored / 10 / 10').waitFor();
     assert.deepEqual(errors, []);
     await page.close();
     console.log('PASS', width);

@@ -1,13 +1,36 @@
 import { parseTheme, serializeTheme, validateTheme, type Theme } from './theme.js';
 
 import { themeKey, validateThemeArchive, type ThemeArchive } from './themeArchive.js';
-import { createBrowserAdapter, createSettings } from './settings.js';
+import { createBrowserAdapter, createSettings, migrateSettings } from './settings.js';
 import type { SettingsView, SettingsAdapter } from './settingsTypes.js';
 type Options = { replace?: boolean; restoreDraft?: boolean };
 const draft = 'draft';
 const prefix = 'theme.';
 const key = (name: string) => prefix + themeKey(name);
+export function prepareThemeStorage(view: SettingsView) {
+  migrateSettings(view, 'themeSchema', [
+    (v) => {
+      // Unversioned libraries already used draft and theme.*. Keep canonical records byte-for-byte.
+      for (const id of v.keys(prefix)) {
+        const target = key(id.slice(prefix.length));
+        if (target === id) continue;
+        const raw = v.raw(id);
+        if (raw === null) continue;
+        let theme: Theme;
+        try {
+          theme = parseTheme(raw);
+        } catch {
+          continue;
+        }
+        if (key(theme.name) !== target || v.raw(target) !== null) continue;
+        v.set(target, theme);
+        v.remove(id);
+      }
+    },
+  ]);
+}
 function operations(view: SettingsView) {
+  prepareThemeStorage(view);
   function write(id: string, theme: Theme) {
     validateTheme(theme);
     view.set(id, theme);
