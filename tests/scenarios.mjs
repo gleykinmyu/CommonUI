@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { launch } from './launch.mjs';
+
+const browser = await launch();
+try {
+  for (const width of [1280, 360]) {
+    const page = await browser.newPage({ offline: true, viewport: { width, height: 840 } });
+    page.setDefaultTimeout(4500);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(pathToFileURL('dist/demo/index.html').href);
+    const button = name => page.getByRole('button', { name, exact: true });
+    const click = name => button(name).click();
+    const entry = name => page.locator('.entry').filter({hasText:name});
+    const fits = async () => assert(await page.evaluate(() =>
+      document.documentElement.scrollWidth <= innerWidth));
+    const snap = async name => {
+      await fits();
+      if (process.env.PREVIEW) await page.screenshot({path:'dist/' + name + width + '.png'});
+    };
+    await entry('Index.json').click();
+    await page.locator('pre').filter({hasText:'First light'}).waitFor();
+    await page.keyboard.press('Control+k');
+    assert.equal(await page.getByRole('dialog').count(),1);
+    await click('Close');
+    await entry('Documents').click();
+    await click('Favorite folder');
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click('Upload')]);
+    await chooser.setFiles({name:'memo.txt',mimeType:'text/plain',buffer:Buffer.from('<i>safe</i>')});
+    await click('Up');
+    await page.getByLabel('Favorites',{exact:true}).selectOption({index:1});
+    await entry('memo.txt').waitFor();
+    await snap('favorites');
+    await page.getByLabel('Location history').selectOption({index:1});
+    await click('Actions for Documents');
+    await click('Delete');
+    await click('Delete items');
+    await button('Undo').waitFor();
+    assert.equal(await page.getByLabel('Favorites',{exact:true}).count(),0);
+    await snap('restore');
+    await click('Undo');
+    await page.getByLabel('Favorites',{exact:true}).selectOption({index:1});
+    await entry('memo.txt').click();
+    assert.equal(await page.locator('pre').innerText(),'<i>safe</i>');
+    await click('Close');
+    await page.keyboard.press('Control+k');
+    const query = page.getByLabel('Find a command');
+    await query.fill('unknown123');
+    await page.getByText('No commands found').waitFor();
+    await query.fill('go to editor');
+    await snap('palette');
+    await query.press('ArrowDown');
+    assert(await button('Go to Editor').evaluate(e => document.activeElement===e));
+    await page.keyboard.press('Enter');
+    await button('Edit Caption').click();
+    const title=page.getByLabel('Title',{exact:true});
+    assert.equal(await title.inputValue(),'Caption');
+    await click('Inspector');
+    assert(!await title.isVisible());
+    await click('Edit Heading');
+    assert.equal(await title.inputValue(),'Heading');
+    await click('Canvas');
+    await button('Show all layers').waitFor();
+    await click('Caption');
+    await page.locator('summary').filter({hasText:'Layout'}).click();
+    const size = page.getByRole('slider',{name:'Layers',exact:true});
+    await size.press('ArrowRight');
+    await click('Swap sides');
+    await click('Layers');
+    await snap('layout');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('commonui.demo.v1.workspace')||'{}').start===false);
+    await page.reload();
+    await click('Editor');
+    await page.waitForFunction(()=>document.querySelector('.panes section')?.ariaLabel==='Inspector' ||
+      document.querySelector('.panes section')?.getAttribute('aria-label')==='Inspector');
+    assert.equal(await button('Layers').getAttribute('aria-pressed'),'false');
+    await page.locator('summary').filter({hasText:'Layout'}).click();
+    assert.equal(await size.inputValue(),'191');
+    await click('Layers');
+    await click('Swap sides');
+    await page.locator('summary').filter({hasText:'Layout'}).click();
+    await snap('editor');
+    await click('Commands');
+    await query.fill('go to media');
+    await query.press('Enter');
+    await click('Play');
+    await click('Data');
+    const bar=page.getByRole('region',{name:'Now playing'});
+    await bar.getByRole('button',{name:'First light'}).waitFor();
+    const pos=await bar.locator('progress').getAttribute('value');
+    await page.waitForFunction(prev=>document.querySelector('progress')?.getAttribute('value')!==prev,pos);
+    await click('Pause');
+    await click('Next track');
+    await snap('player');
+    await click('Satellites');
+    await page.getByRole('region',{name:'Satellites'}).waitFor();
+    assert.equal(await bar.count(),0);
+    await page.keyboard.press('Meta+k');
+    await query.waitFor();
+    await page.keyboard.press('Escape');
+    await query.waitFor({state:'hidden'});
+    if (width===1280 && browser.browserType().name()==='chromium') {
+      // Eight seconds of silent PCM. Exercise actual browser playback without network or user media.
+      const wav=Buffer.alloc(44+128000);
+      wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4);
+      wav.write('WAVEfmt ',8); wav.writeUInt32LE(16,16);
+      wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22); wav.writeUInt32LE(8000,24);
+      wav.writeUInt32LE(16000,28); wav.writeUInt16LE(2,32); wav.writeUInt16LE(16,34);
+      wav.write('data',36); wav.writeUInt32LE(wav.length-44,40);
+      await page.getByLabel('Local audio').setInputFiles({name:'silent.wav',mimeType:'audio/wav',buffer:wav});
+      await click('Play');
+      await button('Pause').waitFor();
+      await click('Files');
+      await page.waitForFunction(()=>Number(document.querySelector('.mini progress')?.getAttribute('value'))>=1);
+      await click('Pause');
+      await click('silent.wav');
+      await click('Use demo playlist');
+      await page.getByRole('region',{name:'First light'}).waitFor();
+      console.log('PASS local WAV across tabs');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS six workspace scenarios',width);
+    await page.close();
+  }
+} finally { await browser.close(); }

@@ -95,6 +95,9 @@
     </tbody>
   </table>
 </div>
+<span class="range" role="status">
+  {filtered.length ? current * limit + 1 : 0}–{Math.min((current + 1) * limit, filtered.length)} / {filtered.length}
+</span>
 {#if pages > 1}
   <button data-cui
     type="button"
@@ -102,7 +105,6 @@
     disabled={!current}
     onclick={() => (page = current - 1)}>←</button
   >
-  {current + 1} / {pages}
   <button data-cui
     type="button"
     aria-label="Next page"
@@ -112,6 +114,7 @@
 {/if}
 
 <style>
+  .range { margin-inline-end: .75em; font-variant-numeric: tabular-nums; }
   div {
     overflow: auto;
     margin-block: 0.6rem;

@@ -3,7 +3,8 @@
     Switch,
     FileBrowser,
     localFiles,
-    formatBytes,
+    FilePreview,
+    UndoNotice,
     Button,
     Dialog,
     ConfirmDialog,
@@ -44,9 +45,11 @@
   const sample: DirectoryReader = async (folder) => rows.filter((r) => r.parent === folder);
   let local = $state.raw<ReturnType<typeof localFiles> | null>(null);
   let chosen = $state.raw<FileEntry | null>(null),
-    preview = $state(false),
-    text = $state(''),
-    url = $state('');
+    preview = $state(false);
+  let favorites=$state<FileEntry[][]>([]);
+  let localFavorites=$state<FileEntry[][]>([]);
+  let browser:FileBrowser;
+  let removed=$state.raw<{rows:Row[]; files:Map<string,File>; favorites:FileEntry[][]} | null>(null);
   let action = $state(''),
     dialog = $state(false),
     remove = $state(false),
@@ -76,6 +79,7 @@
       }
       names.add(f.name);
     }
+    removed=null;
     for (const file of batch) {
       const id = 'new' + seq++;
       uploaded.set(id, file);
@@ -106,6 +110,8 @@
     if (input.files?.length) {
       opened = [];
       problem = '';
+      removed=null;
+      localFavorites=[];
       local = localFiles(input.files);
       input.value = '';
     }
@@ -135,44 +141,41 @@
       error = 'Name already used.';
       return;
     }
-    if (action === 'Rename')
+    removed=null;
+    if (action === 'Rename') {
+      browser.updateLocations(e=>e.id===selected[0].id?{...e,name:clean}:e);
       rows = rows.map((r) => (r.id === selected[0].id ? { ...r, name: clean } : r));
-    else rows.push({ id: 'new' + seq++, name: clean, parent: dest, kind: 'folder' });
+    } else rows.push({ id: 'new' + seq++, name: clean, parent: dest, kind: 'folder' });
     dialog = false;
     reload();
   }
   function erase() {
     const ids = new Set(selected.map((r) => r.id));
     for (const id of ids) for (const r of rows) if (r.parent === id) ids.add(r.id);
+    removed={rows:rows.filter(r=>ids.has(r.id)),
+      files:new Map([...uploaded].filter(([id])=>ids.has(id))),
+      favorites:favorites.filter(path=>path.some(e=>ids.has(e.id)))};
+    browser.updateLocations(e=>ids.has(e.id)?null:e);
     for (const id of ids) uploaded.delete(id);
     rows = rows.filter((r) => !ids.has(r.id));
     reload();
   }
-  $effect(() => {
-    if (!preview || !chosen) return;
-    const file = local?.getFile(chosen.id) ?? uploaded.get(chosen.id);
-    text = '';
-    url = '';
-    if (!file) return;
-    let active = true;
-    const link = URL.createObjectURL(file);
-    url = link;
-    if (file.type.startsWith('text/') || /\.(txt|json|md|csv)$/i.test(file.name)) {
-      file
-        .slice(0, 16384)
-        .text()
-        .then((v) => {
-          if (active) text = v + (file.size > 16384 ? '…' : '');
-        })
-        .catch(() => {
-          if (active) text = 'Preview unavailable.';
-        });
-    }
-    return () => {
-      active = false;
-      URL.revokeObjectURL(link);
-    };
-  });
+  function restore(){
+    if(!removed)return;
+    rows.push(...removed.rows);
+    for(const [id,file] of removed.files)uploaded.set(id,file);
+    favorites=[...favorites,...removed.favorites];
+    removed=null;
+    reload();
+  }
+  function content(e:FileEntry){
+    if(local)return local.getFile(e.id);
+    const file=uploaded.get(e.id);
+    if(file)return file;
+    if(e.id==='item2')return new Blob(['# Notes\n\nCheck the recording and export the final mix.'],{type:'text/plain'});
+    if(e.id==='item5')return new Blob(['{\n  "tracks": 3,\n  "title": "First light"\n}'],{type:'application/json'});
+    return undefined;
+  }
 </script>
 
 <div class="tools">
@@ -214,7 +217,13 @@
     dismissLabel="Dismiss"
     ondismiss={() => (opened = [])}
   />{/if}
+{#if removed}
+  <UndoNotice message={'Deleted '+removed.rows.map(e=>e.name).join(', ')} onundo={restore} ondismiss={()=>removed=null}/>
+{/if}
 <FileBrowser
+  bind:this={browser}
+  bind:favorites={()=>local?localFavorites:favorites, value=>{if(local)localFavorites=value??[];else favorites=value??[]}}
+  showHistory
   mode="manage"
   list={local?.list ?? sample}
   root={local ? 'Local' : 'Workspace'}
@@ -334,13 +343,9 @@
 />
 <Dialog bind:open={preview} title={chosen?.name ?? 'File'}>
   {#if chosen}
-    <p>{chosen.type || 'File'} · {formatBytes(chosen.size)}</p>
-    {#if text}<pre>{text}</pre>{:else if url && /^image\/(png|jpeg|gif|webp)$/.test(chosen.type ?? '')}
-      <img src={url} alt={chosen.name} />
-    {:else if !url}<p>Sample metadata only</p>{/if}
+    <FilePreview entry={chosen} file={content(chosen)} downloadLabel={local || uploaded.has(chosen.id)?'Download copy':undefined}/>
   {/if}
   {#snippet actions()}
-    {#if url}<a href={url} download={chosen?.name}>Download copy</a>{/if}
     <Button onclick={() => (preview = false)}>Close</Button>
   {/snippet}
 </Dialog>
@@ -354,6 +359,10 @@
     cursor: pointer;
     border-radius: var(--cui-radius, 0.5rem);
   }
+  @media (max-width: 520px) {
+    .tools { font-size: .88em; }
+    p { font-size: .8rem; }
+  }
   .tools {
     display: flex;
     align-items: center;
@@ -362,12 +371,8 @@
   }
   p {
     font-size: 0.92em;
-    margin: 1rem 0 1.5rem;
+    margin: .45rem 0 .75rem;
     opacity: 0.82;
-  }
-  a {
-    color: inherit;
-    align-self: center;
   }
   input[type='text'] {
     display: block;
@@ -376,15 +381,5 @@
     box-sizing: border-box;
     padding: 0.65rem;
     margin: 0.6rem 0;
-  }
-  pre {
-    max-height: 45vh;
-    overflow: auto;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  img {
-    max-width: 100%;
-    max-height: 50vh;
   }
 </style>

@@ -51,13 +51,16 @@ try {
   );
   const url = new URL('/demo/', server.resolvedUrls.local[0]).href;
   await call('/url', { url });
-  await until("document.querySelectorAll('aside nav button').length===7");
+  await until("document.querySelector('aside nav [data-page=Files][aria-current=page]') !== null");
   const labels = await execute(
-    "return [...document.querySelectorAll('aside nav button')].map(b=>b.textContent.trim())",
+    "return [...document.querySelectorAll('aside nav [data-page]')].map(b=>b.dataset.page)",
   );
-  const nav = (name) => 'aside nav button:nth-child(' + (labels.indexOf(name) + 1) + ')';
+  for(const name of ['Files','Device','Theme','Studio','Operator']) assert(labels.includes(name),name);
+  const nav = (name) => 'aside nav [data-page="' + name + '"]';
   for (const name of labels) {
     await click(nav(name));
+    if (name === 'Studio') await until("document.querySelector('main .rack')?.offsetWidth > 0");
+    if (name === 'Operator') await until("document.querySelector('main .operator select')?.offsetWidth > 0");
     assert.equal(
       await execute(
         "return document.querySelector('aside nav [aria-current=page]').textContent.trim()",
@@ -97,7 +100,12 @@ try {
   await until("document.activeElement.textContent.trim().startsWith('Open document')");
   console.log('PASS picker, Escape and focus restoration');
   await click(nav('Theme'));
-  await click('.heading button');
+  const modeButton='[data-action=toggle-mode]';
+  if(await execute("return document.querySelector('[data-cui-theme]').dataset.mode==='dark'")) {
+    await click(modeButton);
+    await until("document.querySelector('[data-cui-theme]').dataset.mode==='light'");
+  }
+  await click(modeButton);
   await until("document.querySelector('[data-cui-theme]').dataset.mode==='dark'");
   await until("JSON.parse(localStorage.getItem('commonui.demo.v1.draft'))?.mode==='dark'");
   await call('/refresh', {});

@@ -37,10 +37,33 @@ try {
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
   for (const mode of ['Light', 'Dark']) {
     if (mode === 'Dark') await click('Dark mode');
-    for (const name of ['Files', 'Media', 'Data', 'Device', 'Editor', 'Theme', 'Basics']) {
+    await click('Commands');
+    await page.getByLabel('Find a command').waitFor();
+    await audit(mode + ' command palette');
+    await page.keyboard.press('Escape');
+    await page.locator('dialog[open]').waitFor({state:'hidden'});
+    for (const name of ['Files', 'Media', 'Data', 'Device', 'Editor', 'Theme', 'Basics', 'Studio', 'Catalog', 'Operator']) {
       await page.locator('aside nav').getByRole('button', { name, exact: true }).click();
       if (name === 'Theme') await page.locator('summary').filter({ hasText: 'Contrast' }).click();
+      if(name==='Operator'){
+        await page.getByLabel('Сценарий').selectOption('2');
+        await audit(mode+' Operator alarms');
+        await page.getByLabel('Сценарий').selectOption('4');
+      }
+      if(name==='Studio')await click('Mixer');
       await audit(mode + ' ' + name);
+      if(name==='Studio'){
+        const style=page.getByLabel('Interface style');
+        await style.selectOption('professional');
+        await click('Room mute');
+        await click('Air solo');
+        await audit(mode+' Professional mixer');
+        await style.selectOption('industrial');
+        await audit(mode+' Industrial mixer');
+        await click('Reset mix');
+        await style.selectOption('standard');
+        await click('Mixer');
+      }
       if (name === 'Files' || name === 'Basics') {
         await click(name === 'Files' ? 'Open document…' : 'Remove');
         await page.locator('dialog[open]').waitFor();

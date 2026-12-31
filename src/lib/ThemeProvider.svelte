@@ -4,6 +4,7 @@
   import type { Snippet } from 'svelte';
   type Props = {
     children: Snippet;
+    visualStyle?: import('./appearance.js').VisualStyle;
     theme?: Theme;
     mode?: 'light' | 'dark' | 'auto';
     density?: 'compact' | 'regular' | 'touch';
@@ -20,7 +21,7 @@
       busyOpacity?: number;
     };
   };
-  let { children, theme, mode, density, accent, onAccent, radius, states = {} }: Props = $props();
+  let { children, visualStyle = "standard", theme, mode, density, accent, onAccent, radius, states = {} }: Props = $props();
   const sizing = $derived(density ?? theme?.density ?? 'regular');
   const resolved = $derived(theme ? resolveTheme(theme, sizing) : undefined);
   const selected = $derived(
@@ -43,6 +44,7 @@
 
 <div
   data-cui-theme
+  data-style={visualStyle}
   style:--cui-hover={states.hover ?? resolved?.hover}
   style:--cui-pressed={states.pressed ?? resolved?.pressed}
   style:--cui-selected={states.selected ?? selected}
@@ -52,6 +54,7 @@
   style:--cui-busy-opacity={states.busyOpacity ?? theme?.states.busyOpacity}
   data-mode={mode ?? theme?.mode ?? 'auto'}
   data-density={sizing}
+  style:--cui-target={sizing === 'touch' ? '44px' : '0px'}
   style:font-family={resolved?.fontFamily}
   style:font-size={resolved?.fontSize}
   style:font-weight={resolved?.fontWeight}
@@ -68,13 +71,22 @@
   style:--cui-on-danger={resolved?.color('onDanger')}
   style:--cui-accent={accent ?? resolved?.color('accent')}
   style:--cui-on-accent={onAccent ?? resolved?.color('onAccent')}
-  style:--cui-radius={radius ?? resolved?.radius}
+  style:--cui-radius={radius ?? (visualStyle === 'standard' ? resolved?.radius : visualStyle === 'professional' ? '4px' : '3px')}
 >
   {@render children()}
 </div>
 
 <style>
   div {
+    --cui-meter-track: var(--cui-muted);
+    --cui-meter-normal: var(--cui-success,light-dark(#067554,#56e0b5));
+    --cui-meter-warning: var(--cui-warning,light-dark(#925700,#ffce68));
+    --cui-meter-danger: var(--cui-danger,light-dark(#be2443,#ff7272));
+    --cui-meter-peak: var(--cui-text);
+    --cui-panel: var(--cui-surface);
+    --cui-edge: none;
+    --cui-face: none;
+    --cui-meter-height: 14px;
     color-scheme: light;
     --cui-text: light-dark(#192338, #eef2fa);
     --cui-surface: light-dark(#fff, #182235);
@@ -86,6 +98,22 @@
     --cui-radius: 0.6rem;
     color: var(--cui-text);
     background: var(--cui-surface);
+  }
+  div[data-style="professional"] {
+    --cui-panel: linear-gradient(to bottom, var(--cui-surface), color-mix(in srgb,var(--cui-muted) 55%,var(--cui-surface)));
+    --cui-edge: 0 2px 4px #0002, inset 0 1px #ffffff20;
+    --cui-face: inset 0 1px #ffffff36, 0 1px 2px #0003;
+    --cui-meter-height: 11px;
+    --cui-meter-width: 9px;
+    --cui-fader-length: 148px;
+  }
+  div[data-style="industrial"] {
+    --cui-panel: var(--cui-surface);
+    --cui-meter-height: 10px;
+    --cui-meter-width: 10px;
+    --cui-meter-normal: color-mix(in srgb,var(--cui-text) 68%,var(--cui-surface));
+    --cui-fader-length: 156px;
+    font-variant-numeric: tabular-nums;
   }
   div[data-mode='dark'] {
     color-scheme: dark;

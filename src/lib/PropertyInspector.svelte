@@ -14,14 +14,16 @@
   import NumberField from './NumberField.svelte';
   type Props = {
     title: string;
+    context?: string;
     properties: readonly PropertySpec[];
     onchange: (key: string, value: string | number | boolean) => void;
   };
-  let { title, properties, onchange }: Props = $props();
+  let { title, context, properties, onchange }: Props = $props();
 </script>
 
 <section aria-label={title}>
   <strong>{title}</strong>
+  {#key context}
   {#each properties as prop (prop.key)}
     {#if prop.kind === 'boolean'}
       <Switch
@@ -63,6 +65,7 @@
       </Field>
     {/if}
   {/each}
+  {/key}
 </section>
 
 <style>

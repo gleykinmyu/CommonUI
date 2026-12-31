@@ -30,6 +30,10 @@ try {
     await entry('Documents').waitFor();
     if (process.env.PREVIEW) await p.screenshot({ path: 'dist/screen' + width + '.png' });
     await fits();
+    if (width === 360) {
+      const fifth = await p.locator('.entry').nth(4).boundingBox();
+      assert(fifth && fifth.y + fifth.height <= 800);
+    }
     await click('Grid');
     assert.equal(await p.locator('ul.grid .entry').count(), 8);
     await click('Next');
@@ -90,13 +94,25 @@ try {
     assert.equal(await picker.getByLabel('Select Documents').count(), 0);
     assert(await pickButton('Open').isDisabled());
     await picker.getByLabel('Select Archive.zip').check();
+    await picker.getByRole('searchbox').fill('Index.json');
+    await picker.getByText('1 selected outside this page').waitFor();
     await picker.locator('.entry').filter({ hasText: 'Index.json' }).click();
+    assert.equal(await picker.getByText('1 selected outside this page').count(), 0);
     assert.equal(await picker.locator('li input:checked').count(), 1);
     await pickButton('Open').click();
     await p.getByText('Opened: Index.json', { exact: true }).waitFor();
     await click('Open document\u2026');
     assert(await pickButton('Open').isDisabled());
     await picker.getByRole('switch').click();
+    await picker.getByLabel('Select Archive.zip').check();
+    await picker.getByRole('searchbox').fill('Index.json');
+    await picker.getByText('1 selected outside this page').waitFor();
+    await picker.getByLabel('Select Index.json').check();
+    await picker.locator('summary').click();
+    await pickButton('Remove Archive.zip').click();
+    assert.equal(await picker.getByText('1 selected outside this page').count(), 0);
+    await pickButton('Clear selection').click();
+    await picker.getByRole('searchbox').fill('');
     await picker.getByLabel('Select page').check();
     assert.equal(await picker.locator('li input:checked').count(), 3);
     await picker.getByRole('switch').click();
@@ -128,7 +144,9 @@ try {
     await entry('Documents').waitFor();
     await click('Media');
     await click('Play');
+    await p.getByText('▶ Playing', { exact: true }).waitFor();
     await click('Pause');
+    await p.getByText('Current', { exact: true }).waitFor();
     await click('Next');
     await p.getByRole('region', { name: 'Satellites' }).waitFor();
     await p.getByRole('slider', { name: 'Position' }).press('End');
@@ -143,14 +161,15 @@ try {
     await fits();
     await click('Data');
     await search.fill('Item 1');
-    assert.equal(await p.locator('tbody tr').count(), 8);
+    const dataTable=p.getByRole('table',{name:'Sample data'});
+    assert.equal(await dataTable.locator('tbody tr').count(), 8);
     await click('Next page');
-    assert.equal(await p.locator('tbody tr').count(), 3);
+    assert.equal(await dataTable.locator('tbody tr').count(), 3);
     await search.fill('');
     await click('Size (KB)');
-    assert.equal(await p.locator('tbody td').nth(1).textContent(), '1');
+    assert.equal(await dataTable.locator('tbody td').nth(1).textContent(), '1');
     await click('Size (KB)');
-    assert(Number(await p.locator('tbody td').nth(1).textContent()) > 700);
+    assert(Number(await dataTable.locator('tbody td').nth(1).textContent()) > 700);
     await fits();
     await click('Device');
     assert(await btn('Send request').isDisabled());
@@ -158,10 +177,10 @@ try {
     await click('Send request');
     assert(await btn('Send request').isDisabled());
     await p.getByText('confirmed', { exact: true }).first().waitFor();
-    await p.getByLabel('Response').selectOption('failure');
+    await p.getByLabel('Response', { exact: true }).selectOption('failure');
     await click('Send request');
     await p.getByText('failed', { exact: true }).waitFor();
-    await p.getByLabel('Response').selectOption('timeout');
+    await p.getByLabel('Response', { exact: true }).selectOption('timeout');
     await click('Send request');
     await p.locator('span[role=status]').filter({ hasText: 'timeout' }).waitFor();
     await click('Send request');
@@ -333,7 +352,7 @@ try {
     await click('Delete DEMO 05');
     await btn('Apply DEMO 05').waitFor({ state: 'detached' });
     assert.equal((await save()).name, 'DEMO 05');
-    await click('Reset theme');
+    await click('Reset theme · Indigo Focus');
     const load = async (buffer) => {
       const [picker] = await Promise.all([p.waitForEvent('filechooser'), click('Import JSON')]);
       await picker.setFiles({ name: 'demo.json', mimeType: 'application/json', buffer });
@@ -362,8 +381,8 @@ try {
       assert.equal(await css(btn('Primary'), 'backgroundColor'), color);
     }
     await fits();
-    await click('Reset theme');
-    assert.equal((await save()).name, 'Indigo');
+    await click('Reset theme · Indigo Focus');
+    assert.equal((await save()).name, 'Indigo Focus');
     await nameField.fill('Pending conflict');
     await p.evaluate(() => localStorage.setItem('commonui.demo.v1.draft', '{'));
     await p.getByText(/Draft changed elsewhere/).waitFor();

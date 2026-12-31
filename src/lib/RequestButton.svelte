@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import Button from './Button.svelte';
 
   type Props = {
     label: string;
+    contextKey?: string | number;
+    labels?: Partial<Record<'pending' | 'confirmed' | 'failed' | 'timeout', string>>;
     disabled?: boolean;
     timeout?: number;
     request: (signal: AbortSignal) => Promise<void>;
     onerror?: (reason: unknown) => void;
   };
-  let { label, disabled = false, timeout = 10000, request, onerror }: Props = $props();
+  let { label, contextKey, labels = {}, disabled = false, timeout = 10000, request, onerror }: Props = $props();
   let current = $state.raw<AbortController | null>(null);
   let result = $state<'idle' | 'pending' | 'confirmed' | 'failed' | 'timeout'>('idle');
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -21,16 +23,21 @@
     result = 'idle';
   }
   onDestroy(cancel);
-  $effect(() => {
-    if (disabled && current) cancel();
+  // Track only the session and availability, never the pending controller.
+  $effect.pre(() => {
+    void contextKey;
+    void disabled;
+    untrack(cancel);
   });
   async function run() {
     if (disabled || current) return;
+    const key = contextKey;
     const controller = new AbortController();
+    const valid = () => current === controller && !disabled && Object.is(contextKey, key);
     current = controller;
     result = 'pending';
     timer = setTimeout(() => {
-      if (current !== controller) return;
+      if (!valid()) return;
       current = null;
       result = 'timeout';
       controller.abort();
@@ -38,9 +45,9 @@
     }, timeout);
     try {
       await request(controller.signal);
-      if (current === controller) result = 'confirmed';
+      if (valid()) result = 'confirmed';
     } catch (error) {
-      if (current === controller) {
+      if (valid()) {
         result = 'failed';
         onerror?.(error);
       }
@@ -55,7 +62,7 @@
 
 <div>
   <Button {disabled} busy={!!current} onclick={run}>{label}</Button>
-  <span role="status">{result === 'idle' ? '' : result}</span>
+  <span role="status">{result === 'idle' ? '' : (labels[result] ?? result)}</span>
 </div>
 
 <style>

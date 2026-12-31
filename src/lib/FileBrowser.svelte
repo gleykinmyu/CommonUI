@@ -6,6 +6,8 @@
   type Props = {
     list: DirectoryReader;
     root?: string;
+    favorites?: FileEntry[][];
+    showHistory?: boolean;
     mode?: 'manage' | 'pick';
     multiple?: boolean;
     onconfirm?: (files: FileEntry[]) => void;
@@ -21,6 +23,9 @@
   const defaults = {
     confirm: 'Open',
     cancel: 'Cancel',
+    favorites: 'Favorites',
+    favorite: 'Favorite folder',
+    history: 'Location history',
     back: 'Back',
     forward: 'Forward',
     up: 'Up',
@@ -43,6 +48,9 @@
     next: 'Next',
     prev: 'Previous',
     items: 'items',
+    item: 'item',
+    outside: 'selected outside this page',
+    remove: 'Remove',
     select: 'Select',
     directory: 'Folder',
     folders: 'Folders',
@@ -53,6 +61,8 @@
   let {
     list,
     root = 'Files',
+    favorites = $bindable(),
+    showHistory = false,
     mode,
     multiple = false,
     onconfirm,
@@ -105,6 +115,7 @@
   const pages = $derived(Math.max(1, Math.ceil(sorted.length / count)));
   const index = $derived(Math.min(page, pages - 1));
   const visible = $derived(sorted.slice(index * count, (index + 1) * count));
+  const outside = $derived(selection.length - visible.filter(e => ids.has(e.id)).length);
   const eligible = $derived(visible.filter((e) => e.kind === 'file'));
   const all = $derived(eligible.length > 0 && eligible.every((e) => ids.has(e.id)));
 
@@ -166,6 +177,27 @@
       choose([entry]);
       onopen?.(entry);
     }
+  }
+  const pinned = $derived(favorites?.some(p=>p.at(-1)?.id===folder));
+  function pin() {
+    if(!favorites || !path.length)return;
+    favorites=pinned ? favorites.filter(p=>p.at(-1)?.id!==folder)
+      : [...favorites,path.map(({id,name,kind})=>({id,name,kind}))];
+  }
+  // Apply a folder rename or removal to navigation metadata without mutating caller records.
+  export function updateLocations(map:(entry:FileEntry)=>FileEntry|null){
+    function update(p:FileEntry[]){
+      const next=p.map(map);
+      return next.every(e=>e!==null)?next:null;
+    }
+    const current=update(path);
+    if(favorites)favorites=favorites.map(update).filter(p=>p!==null);
+    const before=history.slice(0,cursor).map(update).filter(p=>p!==null);
+    const after=history.slice(cursor+1).map(update).filter(p=>p!==null);
+    history=[...before,current??[],...after];
+    cursor=before.length;
+    if(current)path=current;
+    else go([],cursor);
   }
   let previous: DirectoryReader | undefined;
   $effect(() => {
@@ -231,6 +263,35 @@
     </nav>
     <button data-cui type="button" aria-label={t.refresh} onclick={refresh}>↻</button>
   </div>
+  {#if (favorites && (path.length || favorites.length)) || (showHistory && history.length>1)}
+    <div class="row places">
+      {#if favorites && path.length}
+        <button data-cui type="button" aria-label={t.favorite} aria-pressed={!!pinned} onclick={pin}>
+          {pinned?'★':'☆'} {t.favorite}
+        </button>
+      {/if}
+      {#if favorites?.length}
+        <select data-cui aria-label={t.favorites} onchange={e=>{
+          const index=e.currentTarget.selectedIndex-1;
+          e.currentTarget.selectedIndex=0;
+          if(favorites?.[index])go(favorites[index]);
+        }}>
+          <option disabled selected>{t.favorites}</option>
+          {#each favorites as place}<option>{place.map(p=>p.name).join(' / ')}</option>{/each}
+        </select>
+      {/if}
+      {#if showHistory && history.length>1}
+        <select data-cui aria-label={t.history} onchange={e=>{
+          const index=e.currentTarget.selectedIndex-1;
+          e.currentTarget.selectedIndex=0;
+          if(history[index])go(history[index],index);
+        }}>
+          <option disabled selected>{t.history}</option>
+          {#each history as place,i}<option disabled={cursor===i}>{i+1} · {[root,...place.map(p=>p.name)].join(' / ')}</option>{/each}
+        </select>
+      {/if}
+    </div>
+  {/if}
   <div class="row controls">
     <input
       data-cui
@@ -294,7 +355,7 @@
         {t.all}
       </label>
     {/if}
-    <span>{sorted.length} {t.items}</span>
+    <span>{sorted.length} {sorted.length === 1 ? (labels?.item ?? labels?.items ?? t.item) : t.items}</span>
     {#if picking}
       <span role="status">{selection.length} {t.selected}</span>
       {#if selection.length}
@@ -373,7 +434,22 @@
     </div>{/if}
   {#if picking}
     <footer>
-      <span aria-live="polite">{selection.map((e) => e.name).join(', ')}</span>
+      <div class={['selection', { warning: outside > 0 }]} aria-live="polite">
+        {#if outside > 0}<strong>{outside} {t.outside}</strong>{/if}
+        {#if multiple && selection.length}
+          <details>
+            <summary>{selection.length} {t.selected}</summary>
+            <div class="chosen">
+              {#each selection as entry (entry.id)}
+                <button data-cui type="button" aria-label={t.remove + ' ' + entry.name}
+                  onclick={() => toggle(entry)}>{entry.name} ×</button>
+              {/each}
+            </div>
+          </details>
+        {:else}
+          {selection[0]?.name ?? ''}
+        {/if}
+      </div>
       {#if oncancel}<Button variant="secondary" onclick={() => finish(false)}>{t.cancel}</Button
         >{/if}
       <Button
@@ -396,11 +472,24 @@
     border-top: 1px solid var(--cui-border, #dce2ed);
     background: var(--cui-surface, white);
   }
-  footer span {
+  .selection.warning {
+    padding-inline-start: .7rem;
+    border-inline-start: 3px solid var(--cui-warning, currentColor);
+  }
+  .selection strong {
+    display: block;
+    color: var(--cui-warning, inherit);
+    font-size: .9em;
+    white-space: normal;
+  }
+  summary { cursor: pointer; }
+  .chosen { display: grid; gap: .25rem; }
+  .chosen button { overflow-wrap: anywhere; min-width: 0; }
+  .selection {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
-    max-height: 4em;
+    max-height: 25vh;
     overflow: auto;
   }
   .grid .item-actions {
@@ -427,6 +516,7 @@
     gap: 0.4rem;
     align-items: center;
   }
+  .places select { min-width:0; max-width:100%; }
   .row {
     flex-wrap: wrap;
     margin-bottom: 0.75rem;
@@ -551,9 +641,12 @@
     padding: 2rem;
   }
   @container (max-width:32rem) {
+    nav:has(button:nth-of-type(2)) { justify-content: safe end; }
+    .selection:not(:empty) { flex-basis: 100%; }
+    footer { justify-content: end; }
     .controls {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(3, 2.15rem);
+      grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(3, max(2.15rem, var(--cui-target, 0px)));
       gap: 0.25rem;
     }
     .controls input {

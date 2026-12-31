@@ -3,20 +3,158 @@
 Small Svelte 5 components with TypeScript props, scoped styles and CSS custom properties.
 The library exports Svelte source and has no runtime dependencies beyond Svelte.
 
+See the [maintainer handoff](https://github.com/gleykinmyu/CommonUI/blob/main/HANDOFF.md) for the verified baseline, open checks and next integration steps.
+
 ## Try the playground
 
 Run `npm ci` and `npm run demo`, then open `dist/demo/index.html` directly.
-The single file contains all seven examples. It needs no server or network.
+The single file contains all playground examples. It needs no server or network.
 Use `npx vite` for interactive development. The examples use synthetic data.
-The player simulates a clock and the connection example simulates responses.
+The player starts with a simulated playlist. Choose Open audio files for real local playback.
+The connection example simulates responses. See the [design guide](DESIGN.md) for theme roles.
 
-## Use from GitHub
+## Routing and monitoring
 
-In a Svelte 5 project with the Svelte Vite plugin, install from GitHub.
-For reproducible builds, replace `main` with a reviewed commit SHA.
+Open **Studio** or append `#studio` to the playground URL. Built-in tracks use simulation.
+For live routing, open local files in Media, start playback and choose Open Studio.
+The player feeds four virtual buses. Monitor selects one bus for the browser audio output.
+Rec is a bus label only. No recording, microphone input or OS mixer changes are involved.
+
+- The channel check preset feeds Air from stereo, Cue from the left channel, Rec
+  from the right and Room from the mono sum. Mix mode averages the selected signals.
+  Mute buses affects playback even when Studio is hidden. The player reports the
+  monitored bus, mute or missing route. Switching away keeps the graph and routes.
+- The meters sample RMS and peak from both channels after routing, before monitor
+  selection. They update at 20 Hz while Studio is open. The floor is −60 dBFS.
+  These are sampled readings, not true-peak or loudness measurements.
+- Under Quick launch choose Track pads → Assign tracks. Each of six buttons starts
+  its assigned playlist entry from the beginning, replacing the current playback.
+  Bindings follow row IDs and last for the page session. The same shortcuts 1–6
+  apply to the selected bank. A removed row disables its pad until restored or reassigned.
+
+To integrate the Web Audio mixer, pass the result of `createPlayerMixer(outputIds, config)`
+as the stable `output` prop of AudioPlayer. Config includes `routes`, `monitor` and
+`muted`. Use input IDs stereo, left, right or mono. Call `configure(config)` for updates,
+`read()` to sample buses and `destroy()` on teardown. The graph starts on playback.
+Keep the default AudioPlayer output for plain HTML audio without routing.
+Use `ontracks(items, current, error)` and the component method `playTrack(id)` for
+external controls. Set `showMini={false}` on screens that already provide transport controls.
+
+- **RoutingMatrix** takes named input and output ports and confirmed `Route[]`.
+  The default exclusive mode replaces the connection for one output. Mix mode
+  toggles a single crosspoint. Clicking an active route disconnects it. Arrow keys
+  navigate cells, Home and End reach row boundaries, and Enter or Space toggles.
+  `onchange(next, point)` proposes a change. Apply it after acknowledgement.
+  Supply pending crosspoints, disabled ports, or a blocked predicate. Route locks
+  with dependencies across outputs must also be enforced by the host.
+- **PeakMeter** takes a numeric value and optional peak in the same units. Defaults
+  are −60 to 0 dBFS, warning at −12, danger at −3, and peak hold for 1400 ms.
+  A peak at or above maximum latches CLIP. Change the numeric reset prop to clear
+  the latch and held marker. A currently clipping input immediately trips again.
+  Null, non-finite readings, or invalid scales clear the meter. Provide precomputed
+  levels from your source. The component performs no audio capture or DSP.
+- **QuickLaunch** accepts `LaunchPad[]` and an `onlaunch(id)` callback.
+  Omit active for a one-shot action, use a boolean for a toggle, and provide
+  pending or disabled to block activation. Single-key shortcuts are opt-in.
+  Assign unique keys and enable shortcuts for only the active view.
+  In simulation the demo uses keys 1–3 for presets, 4 for mute, 5 for a test pulse, 6 for reset.
+  Disable them with Keys 1–6. Use Studio response to try rejection and timeout.
+
+```svelte
+<script lang="ts">
+  import { RoutingMatrix, PeakMeter, QuickLaunch, type Route } from '@gleykinmyu/common-ui';
+  let routes = $state<Route[]>([]);
+</script>
+<RoutingMatrix inputs={[{id:'mic',label:'Mic'}]} outputs={[{id:'bus',label:'Main'}]}
+  {routes} onchange={next => routes = next} />
+<PeakMeter label="Main" value={routes.length ? -16 : null} />
+<QuickLaunch pads={[{id:'clear',label:'Disconnect',disabled:!routes.length}]}
+  onlaunch={() => routes = []} />
+```
+
+## Player and playlist
+
+Use `AudioPlayer` once above routing. Bind `playing` to observe state. Call `toggle()` or
+`step(1)` / `step(-1)` for external commands. Keep the component mounted and set
+`active={false}` to switch to the compact bar. The audio element stays alive.
+
+```svelte
+<script lang="ts">
+  import { AudioPlayer } from '@gleykinmyu/common-ui';
+  let expanded = $state(true);
+</script>
+<AudioPlayer active={expanded} onopen={() => expanded = true} />
+<button onclick={() => expanded = !expanded}>Toggle player view</button>
+```
+
+For a custom backend use `PlayerDeck` and `Playlist` independently. The deck accepts
+controlled playback flags, elapsed and total seconds, volume from 0 to 100, optional
+normalized waveform peaks and callbacks. Override `--cui-player-surface` and
+`--cui-player-signal` together with a contrast check. Each playlist row needs a unique
+stable ID even when two rows point to the same file. Initial tracks without a File
+are simulated and need positive durations. Only the simulation uses synthetic peaks.
+
+- Click a track name to start it. Check rows for batch operations. Play next takes
+  precedence over automatic repeat. Stop after takes precedence over both and clears
+  when playback stops. Manual Next skips even in repeat-one mode.
+- Set cue marks the current second for the row. Cue returns there. Cue points and
+  playback modes are session state, outside the interchange format.
+- Reorder by dragging or with arrows. Search preserves selection and locks reordering.
+  Undo restores one list edit. Removing a playing row lets it finish.
+- Open audio files replaces the demo list. Add audio appends more local files.
+  A plus after total time indicates unknown durations. The browser probes metadata
+  sequentially. A waveform is attempted only for the current file up to 12 MiB
+  and six minutes. Other files retain the time ruler.
+- Save M3U8 exports UTF-8 relative filenames and durations. The list contains no
+  audio. After reloading, select the matching files before importing a list.
+  The reader never fetches URLs. Missing names abort import. Use unique filenames.
+  The session retains selected File references for reopening playlists until teardown.
+  Limits are 1 MiB and 5000 rows for playlist interchange.
+
+## Reusable workflows
+
+- **CommandPalette** accepts an array of `Command` objects with a stable id, title, optional keywords and disabled flag, and a run callback. Mount once above page routing. Ctrl+K and Cmd+K toggle it. Use arrows and Enter to run a command. Escape cancels. Set `shortcut={false}` for an application-owned shortcut.
+- **Workspace** takes start, end and children snippets. Bind a `WorkspaceLayout` to persist side order, visibility and preferred widths. Narrow containers stack the panels. In Editor open Layout to resize or swap them.
+- **PropertyInspector** accepts a context key. Supply the selected object ID so draft fields reset on selection changes. Store editor snapshots outside the inspector. Click a layer or select it directly on the canvas.
+- **FileBrowser** supports `showHistory` and optional `bind:favorites` with a separate array of folder paths per data source. Keep stable IDs and call the component method `updateLocations(entry => ...)` on a rename or removal. Return the updated entry or null for a deleted folder, then refresh. History is limited to 100 paths. Demo favorites live in memory.
+- **FilePreview** takes an entry and an optional Blob. Text previews are plain text capped at 16 KiB by default. PNG, JPEG, GIF and WebP images use temporary object URLs. Pass a downloadLabel to offer the original. Other types show metadata.
+- **UndoNotice** takes a message and onundo / ondismiss callbacks. The host owns the reversible change. The Files example keeps one deletion with descendants and uploaded blobs until the next mutation, source change, dismissal or reload.
+- **PlaybackBar** takes a title, position and duration in seconds, playing state and onplay / onopen / optional onnext callbacks. Share an audio owner with MediaTransport above the page switch. The demo revokes object URLs on track changes and teardown.
+
+```svelte
+<script lang="ts">
+  import { Workspace, bindSetting, validateWorkspace, type WorkspaceLayout,
+    type SettingsAdapter } from '@gleykinmyu/common-ui';
+  let { adapter }: { adapter: SettingsAdapter | null } = $props();
+  const layout = bindSetting<WorkspaceLayout>(adapter, 'workspace', {
+    start: true, end: true, swapped: false, startWidth: 200, endWidth: 260
+  }, { validate: validateWorkspace });
+</script>
+
+<Workspace bind:layout={layout.value} startLabel="Layers" endLabel="Inspector">
+  {#snippet start()}Layer list{/snippet}
+  {#snippet end()}Properties for the current layer{/snippet}
+  Canvas
+</Workspace>
+```
+
+## Installation
+
+See the [public API](API.md) and [release notes](CHANGELOG.md). For a local
+candidate, run `npm pack --ignore-scripts` at the source root and install the
+resulting file from the consuming Svelte 5 application.
 
 ```sh
-npm install github:gleykinmyu/CommonUI#main
+npm install ./gleykinmyu-common-ui-0.9.3.tgz
+```
+
+### Use from GitHub
+
+In a Svelte 5 project with the Svelte Vite plugin, install from GitHub.
+Replace `COMMIT_SHA` below with an existing reviewed commit. A local candidate is available from its tarball before the commit is published.
+
+```sh
+npm install github:gleykinmyu/CommonUI#COMMIT_SHA
 ```
 
 ```svelte
@@ -167,7 +305,7 @@ storage, permissions and confirmation for destructive actions.
 | ReorderList | Supply immutable `items`, `keyOf`, a child snippet and `onchange`. Drag a row or use its move buttons to receive a reordered copy. |
 | DataTable | Supply `rows`, unique `keyOf`, and columns with `id`, `label`, `read(row)`. Search, sort and paginate client-side. Optional `cell(row, columnId)` customizes rendering. |
 | ConnectionPanel | Render offline, connecting, online or error from the host. Pass diagnostic `details`, `onconnect` and `ondisconnect`. |
-| RequestButton | Pass `request(signal)` returning a promise that resolves on confirmation. One pending request at a time. Timeout defaults to 10000 ms. Disabling or removing the button aborts a pending request. The host must respect cancellation. A timeout does not undo remote work. |
+| RequestButton | Pass `request(signal)` returning a promise that resolves on confirmation. One pending request at a time. Timeout defaults to 10000 ms. Disabling or removing the button aborts a pending request. Disabling it or changing `contextKey` clears feedback from the previous session. The host must respect cancellation. A timeout does not undo remote work. |
 | ItemTree | Nested labelled items with unique IDs, `bind:value` for selection and `bind:expanded` for expanded IDs. |
 | PropertyInspector | Supply a title and keyed text, number, boolean or select properties. Handle `onchange(key,value)` to commit edits. Key the inspector by object ID when switching objects. |
 | createHistory | Bounded undo/redo for immutable snapshots. Use `value`, `commit`, `undo`, `redo`, `canUndo`, `canRedo`, `reset`. New edits discard redo. Default capacity is 50 edits. |
@@ -533,6 +671,7 @@ For native Safari, dispatch **Safari on macOS** in GitHub Actions or run
 after `npm run demo`. This uses SafariDriver. The standalone Playwright
 WebKit suite runs separately.
 
+Run `npm run test:package` to verify the public entry points, API names and package file list.
 Before a release, run `npm run test:consumer`. It installs the local tarball
 in temporary projects with the minimum and development Svelte versions.
 It requires npm registry access or cached packages and checks strict TypeScript,

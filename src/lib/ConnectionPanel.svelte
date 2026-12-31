@@ -5,13 +5,14 @@
 
   type Props = {
     label: string;
+    labels?: Partial<Record<'offline' | 'connecting' | 'online' | 'error' | 'connect' | 'disconnect' | 'retry', string>>;
     state: 'offline' | 'connecting' | 'online' | 'error';
     details?: readonly { label: string; value: string }[];
     error?: string;
     onconnect: () => void;
     ondisconnect: () => void;
   };
-  let { label, state, details = [], error, onconnect, ondisconnect }: Props = $props();
+  let { label, labels = {}, state, details = [], error, onconnect, ondisconnect }: Props = $props();
   const tones = {
     offline: 'neutral',
     connecting: 'warning',
@@ -22,7 +23,7 @@
 
 <section aria-label={label}>
   <header>
-    <strong>{label}</strong><StatusBadge label={state} tone={tones[state]} announce />
+    <strong>{label}</strong><StatusBadge label={labels[state] ?? state} tone={tones[state]} announce />
   </header>
   {#if state === 'error' && error}<Notice tone="error" message={error} />{/if}
   {#if details.length}
@@ -37,7 +38,8 @@
     busy={state === 'connecting'}
     onclick={() => (state === 'online' ? ondisconnect() : onconnect())}
   >
-    {state === 'online' ? 'Disconnect' : state === 'error' ? 'Retry' : 'Connect'}
+    {state === 'online' ? (labels.disconnect ?? 'Disconnect') :
+      state === 'error' ? (labels.retry ?? 'Retry') : (labels.connect ?? 'Connect')}
   </Button>
 </section>
 

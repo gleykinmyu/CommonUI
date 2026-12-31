@@ -2,15 +2,16 @@
   import type { Snippet } from 'svelte';
   type Props = {
     label: string;
+    locked?: boolean;
     items: readonly Item[];
     keyOf: (item: Item) => string;
     children: Snippet<[Item, number]>;
     onchange: (next: Item[]) => void;
   };
-  let { label, items, keyOf, children, onchange }: Props = $props();
+  let { label, locked=false, items, keyOf, children, onchange }: Props = $props();
   let dragging = $state<string | null>(null);
   function move(from: number, to: number) {
-    if (from < 0 || to < 0 || from === to || to >= items.length || from >= items.length) return;
+    if (locked || from < 0 || to < 0 || from === to || to >= items.length || from >= items.length) return;
     const copy = items.slice();
     copy.splice(to, 0, copy.splice(from, 1)[0]);
     onchange(copy);
@@ -20,7 +21,7 @@
 <ol aria-label={label}>
   {#each items as item, i (keyOf(item))}
     <li
-      draggable="true"
+      draggable={!locked}
       ondragstart={(event) => {
         dragging = keyOf(item);
         event.dataTransfer?.setData('text/plain', String(i + 1));
@@ -39,9 +40,9 @@
         dragging = null;
       }}
     >
-      <span aria-hidden="true">⠿</span>
+      {#if !locked}<span aria-hidden="true">⠿</span>{/if}
       <div>{@render children(item, i)}</div>
-      <button data-cui
+      {#if !locked}<button data-cui
         type="button"
         aria-label={'Move up ' + (i + 1)}
         disabled={!i}
@@ -53,6 +54,7 @@
         disabled={i === items.length - 1}
         onclick={() => move(i, i + 1)}>↓</button
       >
+      {/if}
     </li>
   {/each}
 </ol>

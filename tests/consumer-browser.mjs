@@ -24,7 +24,10 @@ try {
       page.on('pageerror', (e) => errors.push(e.message));
       page.setDefaultTimeout(10000);
       await page.goto(server.resolvedUrls.local[0]);
-      await page.getByRole('button', { name: 'Set' }).click();
+      await page.getByRole('button', { name: 'Set', exact: true }).click();
+      const deck=page.getByRole('region',{name:'Sample',exact:true});
+      await deck.getByRole('button',{name:'Play', exact:true}).click();
+      await deck.getByRole('button',{name:'Pause', exact:true}).click();
       await page.waitForFunction(() => localStorage.getItem('commonui.v1.volume') === '72');
       await page.reload();
       await page.locator('output').filter({ hasText: '72' }).waitFor();

@@ -213,6 +213,11 @@
           </span>
           <strong>{item.name}</strong>
         </button>
+        <Button variant="secondary" aria-label={'Colors only · '+item.name} onclick={()=>{
+          const {light,dark}=parseTheme(serializeTheme(item));
+          status='';
+          apply({...theme,light,dark});
+        }}>Colors only</Button>
         <small id={libraryId + '-' + i}
           >{i < 2 ? 'Preset' : 'Saved'} · {item.mode} · {item.density}</small
         >

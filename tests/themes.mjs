@@ -15,9 +15,25 @@ try {
   const schema = await json('src/lib/theme-v1.schema.json');
   const check = new Ajv({ strict: true }).compile(schema);
   const base = createTheme();
+  const {parseAppearance,serializeAppearance}=await server.ssrLoadModule('/src/lib/appearance.ts');
+  const legacy=serializeTheme(base);
+  assert.equal(parseAppearance(legacy).style,'standard');
+  assert.equal(parseAppearance('\uFEFF'+legacy,'professional').style,'professional');
+  for (const style of ['standard','professional','industrial']) {
+    const json=serializeAppearance(base,style);
+    const current=JSON.parse(json);
+    assert.deepEqual(parseAppearance(json),{format:'commonui.appearance',version:2,style,theme:base});
+    for(const bad of [{style:'unknown'},{version:3},{extra:1},{theme:{}},{format:'invalid'}])
+      assert.throws(()=>parseAppearance(JSON.stringify({...current,...bad})));
+  }
+  console.log('PASS appearance v2, legacy v1 and malformed styles');
   const alt = await json('demo/lagoon.theme.json');
   assert.deepEqual(base, await json('src/lib/indigo.theme.json'));
   const { contrastRatio, checkThemeContrast } = await server.ssrLoadModule('/src/lib/contrast.ts');
+  const focus = await json('demo/indigo-focus.theme.json');
+  assert(check(focus));
+  assert.deepEqual(parseTheme(serializeTheme(focus)), focus);
+  assert(checkThemeContrast(focus).every(row => row.pass));
   assert.equal(contrastRatio('#ffffff', '#000000'), 21);
   assert.equal(contrastRatio('#123456', '#123456'), 1);
   assert.throws(() => contrastRatio('blue', '#ffffff'));

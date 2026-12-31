@@ -1,13 +1,12 @@
 <script lang="ts">
   import {
-    Button,
+    Button, parseAppearance, serializeAppearance, type VisualStyle,
     ColorSwatches,
     SegmentedControl,
     SelectField,
     RangeField,
     Switch,
     StatusBadge,
-    createTheme,
     parseTheme,
     serializeTheme,
     maxThemeBytes,
@@ -15,16 +14,19 @@
     type Palette,
   } from '@gleykinmyu/common-ui';
 
+  import focusTheme from './indigo-focus.theme.json';
   import ThemeLibrary from './ThemeLibrary.svelte';
   import Contrast from './Contrast.svelte';
   import type { createThemeStorage } from '@gleykinmyu/common-ui';
   let {
+    visualStyle = $bindable(),
     theme = $bindable(),
     store,
     saveStatus,
     flush,
     canFlush,
   }: {
+    visualStyle: VisualStyle;
     theme: Theme;
     store: ReturnType<typeof createThemeStorage> | null;
     saveStatus: string;
@@ -97,7 +99,7 @@
   }
   function reset() {
     revision++;
-    theme = createTheme();
+    theme = parseTheme(JSON.stringify(focusTheme));
     side = 'light';
     feedback('Default theme restored.');
   }
@@ -110,7 +112,8 @@
       if (file.size > maxThemeBytes) throw Error('Theme exceeds 32 KiB');
       const bytes = await file.arrayBuffer();
       if (token !== revision) return;
-      const next = parseTheme(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      const {theme:next, style} = parseAppearance(new TextDecoder('utf-8', { fatal: true }).decode(bytes), visualStyle);
+      visualStyle = style;
       theme = next;
       side = next.mode === 'dark' ? 'dark' : 'light';
       feedback('Imported ' + next.name);
@@ -118,11 +121,11 @@
       if (token === revision) feedback('Import failed. ' + String(error), true);
     }
   }
-  function save() {
+  function save(full = false) {
     try {
-      const json = serializeTheme(theme);
+      const json = full ? serializeAppearance(theme,visualStyle) : serializeTheme(theme);
       const link = document.createElement('a');
-      link.download = 'commonui.theme.json';
+      link.download = full ? 'commonui.appearance.json' : 'commonui.theme.json';
       link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
@@ -134,6 +137,7 @@
 </script>
 
 <section class="panel file">
+  <h2>Current draft</h2>
   <label>Theme name<input data-cui type="text" maxlength="64" bind:value={theme.name} /></label>
   <div class="tools">
     <input
@@ -145,8 +149,9 @@
       onchange={load}
     />
     <Button variant="secondary" onclick={() => picker.click()}>Import JSON</Button>
-    <Button onclick={save}>Export JSON</Button>
-    <button class="reset" type="button" onclick={reset}>Reset theme</button>
+    <Button variant="secondary" onclick={()=>save()}>Export JSON</Button>
+    <Button variant="secondary" onclick={()=>save(true)}>Export appearance</Button>
+    <button class="reset" type="button" onclick={reset}>Reset theme · Indigo Focus</button>
   </div>
   <span class="autosave" role="status">{saveStatus}</span>
   <Button disabled={!canFlush} variant="secondary" onclick={() => flush()}>Save draft now</Button>
@@ -158,6 +163,8 @@
 <div class="panels">
   <section class="panel">
     <h2>Appearance</h2>
+    <SegmentedControl label="Visual style" options={options(['Standard','Professional','Industrial'])} bind:value={visualStyle} />
+    <small>Import JSON accepts themes and full appearances. Export appearance includes the current style.</small>
     <SegmentedControl
       label="Mode"
       options={options(['Light', 'Dark', 'Auto'])}
@@ -330,6 +337,7 @@
     margin-bottom: 1rem;
     justify-content: space-between;
   }
+  .file h2 { flex-basis: 100%; }
   .autosave {
     font-size: 0.85em;
   }
@@ -337,7 +345,7 @@
     flex: 1 1 12rem;
     min-width: 0;
   }
-  .file span {
+  .file span:not(.autosave) {
     flex-basis: 100%;
     overflow-wrap: anywhere;
   }

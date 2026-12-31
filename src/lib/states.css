@@ -1,3 +1,24 @@
+[data-cui-theme] :where(button,select,input:not([type="range"]))[data-cui] {
+  box-shadow: var(--cui-face);
+}
+[data-cui-theme][data-style="professional"] button[data-cui]:is([aria-pressed=true],[aria-selected=true],[aria-current=page]) {
+  background:var(--cui-accent);
+  color:var(--cui-on-accent);
+  border-color:var(--cui-accent);
+}
+[data-cui-theme][data-style="professional"] button[data-cui][aria-pressed=true][data-tone=danger] {
+  background:var(--cui-danger,#b42334);
+  color:var(--cui-on-danger,white);
+  border-color:var(--cui-danger,#b42334);
+}
+[data-cui-theme][data-style="professional"] button[data-cui][aria-pressed=true][data-tone=solo] {
+  border:2px solid var(--cui-warning,currentColor);
+  background:var(--cui-surface);
+  color:var(--cui-warning,var(--cui-text));
+}
+[data-cui-theme][data-style="professional"] button[data-cui]:not([aria-pressed=true]):not([aria-current]):not([aria-selected=true]) {
+  background-image: linear-gradient(#ffffff0c, #0000000a);
+}
 /* Color roles resolve in the nearest theme. Overlays preserve variant colors. */
 [data-cui-theme] {
   --cui-hover-filter: none;
@@ -16,18 +37,30 @@
     [aria-current='true'],
     [aria-current='page']
   ),
-[data-cui-theme] [data-cui]:checked + [data-cui-face] {
+[data-cui-theme] [data-cui][type='radio']:checked + [data-cui-face] {
   background: var(--cui-selected);
   color: var(--cui-selected-text);
 }
 
+[data-cui-theme] [data-cui][role='switch']:checked + [data-cui-face] {
+  background: var(--cui-accent);
+  color: var(--cui-on-accent);
+}
+
 [data-cui-theme] [data-cui]:is([type='checkbox'], [type='range']) {
-  accent-color: var(--cui-selected);
+  accent-color: var(--cui-accent);
 }
 
 [data-cui-theme] li[data-cui-row][data-selected='true'] {
   background: color-mix(in srgb, var(--cui-selected) 16%, var(--cui-surface));
-  box-shadow: inset 3px 0 var(--cui-selected);
+  box-shadow: inset 3px 0 var(--cui-accent);
+}
+
+[data-cui-theme][data-density='touch'] [data-cui]:is(button, select, [type='range']) {
+  min-block-size: max(var(--cui-target, 0px), var(--cui-height, 0px));
+}
+[data-cui-theme][data-density='touch'] [data-cui]:is(button, select) {
+  min-inline-size: var(--cui-target, 0px);
 }
 
 @media (hover: hover) {

@@ -1,18 +1,19 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { version } from '../package.json';
   import {
     Button,
     ThemeProvider,
+    Workspace, validateWorkspace, CommandPalette, AudioPlayer,
+    type Command, type WorkspaceLayout, type AudioTrack, createPlayerMixer,
     DataTable,
-    ReorderList,
-    MediaTransport,
     ConnectionPanel,
     RequestButton,
     ItemTree,
     createHistory,
     PropertyInspector,
     SelectField,
-    createTheme,
+    parseTheme,
     createThemeStorage,
     createBrowserAdapter,
     validateTheme,
@@ -21,19 +22,41 @@
     type PropertySpec,
   } from '@gleykinmyu/common-ui';
   import ThemeEditor from './ThemeEditor.svelte';
+  import focusTheme from './indigo-focus.theme.json';
+  import Studio from './Studio.svelte';
   import Files from './Files.svelte';
   import Basics from '../tests/Example.svelte';
 
+  import Catalog from './Catalog.svelte';
+  import {validateStyle, type VisualStyle} from '@gleykinmyu/common-ui';
+  import Icon0 from '@lucide/svelte/icons/folder-open';
+  import Icon1 from '@lucide/svelte/icons/disc-3';
+  import Icon2 from '@lucide/svelte/icons/table-2';
+  import Icon3 from '@lucide/svelte/icons/monitor';
+  import Icon4 from '@lucide/svelte/icons/panels-top-left';
+  import Icon5 from '@lucide/svelte/icons/palette';
+  import Icon6 from '@lucide/svelte/icons/sliders-horizontal';
+  import Icon7 from '@lucide/svelte/icons/audio-lines';
+  import Icon8 from '@lucide/svelte/icons/blocks';
+  import Icon9 from '@lucide/svelte/icons/activity';
+  import Operator from './Operator.svelte';
+  let operatorStyle=$state<VisualStyle>('industrial');
+  const icons=[Icon0,Icon1,Icon2,Icon3,Icon4,Icon5,Icon6,Icon7,Icon8,Icon9];
   const pages = [
-    ['Files', 'File browser', 'M2 6h7l2 3h11v11H2ZM2 9h9'],
-    ['Media', 'Player & queue', 'M6 3l14 9-14 9Z'],
-    ['Data', 'Search & sort', 'M3 4h18v16H3ZM3 9h18M3 14h18M9 4v16'],
-    ['Device', 'Connection & requests', 'M3 4h18v13H3ZM12 17v4M7 21h10'],
-    ['Editor', 'Tree & properties', 'M4 4v14h6M4 7h6M10 4h10v6H10ZM10 15h10v6H10Z'],
-    ['Theme', 'Theme settings', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM12 2v20M12 7l5 5-5 5'],
-    ['Basics', 'Controls & dialogs', 'M3 7h5M12 7h9M3 17h9M16 17h5M8 4v6h4V4ZM12 14v6h4v-6Z'],
+    ['Files', 'File browser'],
+    ['Media', 'Player & playlist'],
+    ['Data', 'Search & sort'],
+    ['Device', 'Connection & requests'],
+    ['Editor', 'Tree & properties'],
+    ['Theme', 'Theme settings'],
+    ['Basics', 'Controls & dialogs'],
+    ['Studio', 'Signal routing'],
+    ['Catalog', 'Component catalog'],
+    ['Operator', 'Мониторинг медиаплеера'],
   ];
-  let active = $state(0);
+  let active = $state(['#studio','#mixer'].includes(location.hash) ? 7 : location.hash === '#catalog' ? 8 : location.hash === '#operator' ? 9 : 0);
+  let operatorOpened=$state(false);
+  $effect(()=>{if(active===9)operatorOpened=true});
   function openAdapter() {
     try {
       return createBrowserAdapter(window.localStorage, 'commonui.demo.v1');
@@ -42,8 +65,11 @@
     }
   }
   const adapter = openAdapter();
+  const styleChoice=bindSetting<VisualStyle>(adapter,'visual-style','standard',{validate:validateStyle,delay:120});
+  const layout=bindSetting<WorkspaceLayout>(adapter,'workspace',{start:true,end:true,swapped:false,startWidth:190,endWidth:256},
+    {validate:validateWorkspace,delay:150});
   const store = adapter ? createThemeStorage(adapter) : null;
-  const draft = bindSetting(adapter, 'draft', createTheme(), {
+  const draft = bindSetting(adapter, 'draft', parseTheme(JSON.stringify(focusTheme)), {
     delay: 350,
     validate: validateTheme,
     prepare: prepareThemeStorage,
@@ -66,31 +92,22 @@
   );
   const options = (names: string[]) =>
     names.map((label) => ({ label, value: label.toLowerCase() }));
-  let tracks = $state([
-    { id: 'one', name: 'First light', duration: 186 },
-    { id: 'two', name: 'Satellites', duration: 221 },
-    { id: 'three', name: 'Still life', duration: 97 },
-  ]);
-  let track = $state('one'),
-    playing = $state(false),
-    position = $state(0),
-    volume = $state(65);
-  const current = $derived(tracks.find((t) => t.id === track)!);
-  function play(id: string) {
-    track = id;
-    position = 0;
-  }
-  function step(offset: number) {
-    play(tracks[(tracks.indexOf(current) + offset + tracks.length) % tracks.length].id);
-  }
-  $effect(() => {
-    if (!playing || active !== 1) return;
-    const timer = setInterval(() => {
-      if (position >= current.duration - 1) step(1);
-      else position++;
-    }, 1000);
-    return () => clearInterval(timer);
+  const samples = [
+    { id: 'one', name: 'First light', artist:'North studio', duration: 186 },
+    { id: 'two', name: 'Satellites', artist:'Open field', duration: 221 },
+    { id: 'three', name: 'Still life', artist:'North studio', duration: 97 },
+  ];
+  const mixer=createPlayerMixer(['air','cue','rec','room'],{
+    monitor:'air',muted:false,routes:[{input:'stereo',output:'air'}]
   });
+  onDestroy(()=>mixer.destroy());
+  let tracks=$state.raw<readonly AudioTrack[]>([]);
+  let now=$state.raw<AudioTrack>();
+  let playbackError=$state('');
+  let monitoring=$state('Air');
+  let live=$derived(!!now?.file);
+  let deck:AudioPlayer;
+  let playing=$state(false);
 
   const rows = Array.from({ length: 96 }, (_, i) => ({
     id: String(i + 1),
@@ -150,6 +167,16 @@
     { id: 'two', name: 'Caption', size: 16, visible: true, align: 'center' },
   ]);
   let selected = $state('one');
+  let palette=$state(false);
+  const commands=$derived<Command[]>([
+    ...pages.map(([name,title],i)=>({id:'page'+i,title:'Go to '+name,keywords:title,run:()=>active=i})),
+    {id:'play',title:playing?'Pause playback':'Start playback',keywords:'music player',run:()=>deck.toggle()},
+    {id:'next',title:'Next track',run:()=>deck.step()},
+    {id:'mode',title:'Toggle dark mode',keywords:'theme light',run:()=>draft.value.mode=draft.value.mode==='dark'?'light':'dark'},
+    {id:'layers',title:'Toggle layers',run:()=>{active=4;layout.value.start=!layout.value.start}},
+    {id:'props',title:'Toggle inspector',run:()=>{active=4;layout.value.end=!layout.value.end}},
+    {id:'undo',title:'Undo editor change',disabled:!history.canUndo,run:()=>{active=4;history.undo()}}
+  ]);
   let item = $derived(history.value.find((e) => e.id === selected));
   let properties = $derived<PropertySpec[]>(
     item
@@ -172,74 +199,50 @@
   }
 </script>
 
-<ThemeProvider theme={draft.value}>
+<ThemeProvider visualStyle={active===9?operatorStyle:styleChoice.value} theme={draft.value}>
+  <CommandPalette bind:open={palette} {commands}/>
   <div class="layout">
     <aside>
       <header><i></i>CommonUI</header>
       <small>PLAYGROUND</small>
       <nav aria-label="Components">
-        {#each pages as page, i}
+        {#each icons as Icon, i}
           <button
             data-cui
             type="button"
+            data-page={pages[i][0]}
             aria-current={active === i ? 'page' : undefined}
             onclick={() => (active = i)}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={page[2]} /></svg>
-            {page[0]}
+            <span class="glyph"><Icon size={19} aria-hidden="true"/></span>
+            {pages[i][0]}
           </button>
         {/each}
+        <select aria-label="Interface style" data-cui bind:value={()=>active===9?operatorStyle:styleChoice.value,v=>{if(active===9)operatorStyle=v;else styleChoice.value=v}}>
+          <option value="standard">Standard</option>
+          <option value="professional">Professional</option>
+          <option value="industrial">Industrial</option>
+        </select>
       </nav>
-      <p>v0.9.2 · Svelte 5</p>
+      <p>v{version} · Svelte 5</p>
+      {#if ['offline','error','conflict','blocked'].includes(styleChoice.status)}
+        <span role="status">Style not saved. Export appearance in Theme.</span>
+      {/if}
     </aside>
     <main>
       <div class="heading">
         <h1>{pages[active][1]}</h1>
+        <Button variant="secondary" aria-haspopup="dialog" aria-label="Commands" aria-keyshortcuts="Control+k Meta+k" title="Commands · Ctrl/⌘ K"
+          onclick={()=>palette=true}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><span class="command-label">Commands</span></Button>
         <Button
           variant="secondary"
+          data-action="toggle-mode"
           onclick={() => (draft.value.mode = draft.value.mode === 'dark' ? 'light' : 'dark')}
           >{draft.value.mode === 'dark' ? 'Light' : 'Dark'} mode</Button
         >
       </div>
       <div hidden={active !== 0} class="box"><Files /></div>
-      {#if active === 1}
-        <div class="columns">
-          <section class="box">
-            <small>SIMULATED PLAYBACK</small>
-            <MediaTransport
-              title={current.name}
-              duration={current.duration}
-              {playing}
-              {position}
-              {volume}
-              onplay={(v) => (playing = v)}
-              onprevious={() => step(-1)}
-              onnext={() => step(1)}
-              onvolume={(v) => (volume = v)}
-              onseek={(v) => (position = v)}
-            />
-          </section>
-          <section class="box">
-            <h2>Queue</h2>
-            <ReorderList
-              label="Queue"
-              items={tracks}
-              keyOf={(t) => t.id}
-              onchange={(v) => (tracks = v)}
-            >
-              {#snippet children(t)}
-                <button
-                  data-cui
-                  type="button"
-                  class="track"
-                  aria-current={t.id === track ? 'true' : undefined}
-                  onclick={() => play(t.id)}>{t.name}</button
-                >
-              {/snippet}
-            </ReorderList>
-          </section>
-        </div>
-      {:else if active === 2}
+      {#if active === 2}
         <section class="box">
           <DataTable label="Sample data" {rows} {columns} keyOf={(r) => r.id} pageSize={8} />
         </section>
@@ -287,8 +290,8 @@
             >Redo</Button
           >
         </div>
-        <div class="columns">
-          <section class="box">
+        <Workspace bind:layout={layout.value} startLabel="Layers" endLabel="Inspector">
+          {#snippet start()}
             <ItemTree
               label="Layers"
               bind:value={selected}
@@ -301,34 +304,54 @@
                 },
               ]}
             />
-            <div class="canvas">
-              {#each history.value as e}
-                {#if e.visible}<p style:font-size={e.size + 'px'} style:text-align={e.align}>
-                    {e.name}
-                  </p>{/if}
-              {/each}
-            </div>
-          </section>
-          <section class="box">
-            {#if item}{#key selected}<PropertyInspector
-                  title="Properties"
-                  {properties}
-                  onchange={change}
-                />{/key}
-            {:else}<p>Choose a layer to edit.</p>{/if}
-          </section>
-        </div>
+          {/snippet}
+          {#snippet end()}
+            {#if item}
+              <PropertyInspector context={selected} title={'Properties · '+(item.name || 'Untitled')}
+                {properties} onchange={change}/>
+            {:else}
+              <p>Canvas · {history.value.length} layers</p>
+              <Button variant="secondary" onclick={()=>history.commit(history.value.map(e=>({...e,visible:true})))}>
+                Show all layers
+              </Button>
+            {/if}
+          {/snippet}
+          <div class="canvas">
+            {#each history.value as e (e.id)}
+              {#if e.visible}
+                <button data-cui type="button" aria-label={'Edit '+(e.name || 'Untitled')} aria-pressed={selected===e.id}
+                  style:font-size={e.size+'px'} style:text-align={e.align}
+                  onclick={()=>{selected=e.id;layout.value.end=true}}>{e.name || 'Untitled'}</button>
+              {/if}
+            {/each}
+          </div>
+        </Workspace>
       {:else if active === 5}
         <ThemeEditor
-          bind:theme={draft.value}
+          bind:visualStyle={styleChoice.value} bind:theme={draft.value}
           flush={draft.flush}
           canFlush={draft.status === 'error' || draft.status === 'pending'}
           {store}
           {saveStatus}
         />
+      {:else if active === 8}
+        <Catalog />
       {:else if active === 6}
         <section class="box"><Basics /></section>
       {/if}
+      {#if active===1}
+        <div class="studio-link">
+          <span>{live?'Studio monitor · '+monitoring:'Open local audio to route sound through Studio.'}</span>
+          <Button variant="secondary" onclick={()=>active=7}>Open Studio</Button>
+        </div>
+      {/if}
+      {#if operatorOpened}<div hidden={active!==9}><Operator active={active===9}/></div>{/if}
+      <div hidden={active!==7}>
+        <Studio professional={styleChoice.value==='professional'} active={active===7} {mixer} {live} {tracks} {now} {playing} {playbackError}
+          ontoggle={()=>deck.toggle()} ontrack={id=>deck.playTrack(id)} onmedia={()=>active=1} bind:monitoring/>
+      </div>
+      <AudioPlayer initial={samples} output={mixer} showMini={active!==7}
+        ontracks={(items,item,error)=>{tracks=items;now=item;playbackError=error}} bind:this={deck} bind:playing active={active===1} onopen={()=>active=1}/>
     </main>
   </div>
 </ThemeProvider>
@@ -385,12 +408,25 @@
     font-weight: 700;
     margin-bottom: 1.1rem;
   }
+  nav select{min-width:0;width:100%;font:inherit;font-size:.9em;color:inherit;border:1px solid var(--cui-border);padding:.6em;background:var(--cui-surface);border-radius:var(--cui-radius)}
+  .glyph{display:flex}
+  @media(max-width:820px){nav select{flex:none;width:auto}}
+  .layout :global(section), .layout :global(.box) {box-shadow:var(--cui-edge)}
+  :global([data-style="industrial"]) .layout :global(h2){letter-spacing:0;font-size:1.05em;font-weight:600}
+  :global([data-style="professional"]) main{padding:clamp(.75rem,1.35vw,1.25rem)}
+  :global([data-style="professional"]) .heading{margin-bottom:.55rem}
+  :global([data-style="professional"]) h1{font-size:1.4em}
+  @media(min-width:821px){
+    :global([data-style="professional"]) .layout{grid-template-columns:11.5rem minmax(0,1fr)}
+    :global([data-style="professional"]) aside{padding:1rem .7rem}
+    :global([data-style="professional"]) nav button{padding:.58rem;gap:.5rem}
+  }
+  :global([data-style="professional"]) .layout :global(section){background-image:linear-gradient(180deg,#8080800a,transparent 4rem)}
   nav {
     display: grid;
     gap: 0.35rem;
   }
-  nav button,
-  .track {
+  nav button {
     border: 0;
     cursor: pointer;
     border-radius: var(--cui-radius);
@@ -400,17 +436,13 @@
     background: transparent;
     padding: 0.75rem;
   }
-  .track {
-    text-align: start;
-    overflow-wrap: anywhere;
-    max-width: 100%;
-  }
   button[aria-current] {
-    background: var(--cui-accent);
-    color: var(--cui-on-accent);
+    background: var(--cui-selected);
+    color: var(--cui-selected-text);
+    font-weight: 650;
+    border-inline-start: 3px solid currentColor;
   }
-  nav button:not([aria-current]):hover,
-  .track:not([aria-current]):hover {
+  nav button:not([aria-current]):hover {
     background: var(--cui-muted);
   }
   svg {
@@ -426,7 +458,7 @@
     opacity: 0.72;
   }
   main {
-    padding: clamp(1rem, 4vw, 4rem);
+    padding: clamp(0.75rem, 2.6vw, 2.5rem);
     width: 100%;
     max-width: 82rem;
     margin: 0 auto;
@@ -434,7 +466,7 @@
   }
   .heading {
     justify-content: space-between;
-    margin-bottom: 1.75rem;
+    margin-bottom: 1rem;
     flex-wrap: wrap;
   }
   h1,
@@ -443,7 +475,7 @@
     margin: 0;
   }
   h1 {
-    font-size: clamp(1.6rem, 3.4vw, 2.5rem);
+    font-size: clamp(1.25rem, 2.5vw, 1.85rem);
   }
   h2 {
     font-size: 1.2em;
@@ -456,7 +488,7 @@
   .box {
     border: 1px solid var(--cui-border);
     background: var(--cui-surface);
-    padding: clamp(0.75rem, 2vw, 1.7rem);
+    padding: clamp(0.6rem, 1.5vw, 1.25rem);
     border-radius: calc(var(--cui-radius) + 6px);
     min-width: 0;
     box-shadow: 0 6px 18px #14274505;
@@ -470,37 +502,47 @@
     border: 0;
     border-top: 1px solid var(--cui-border);
   }
+  .heading svg { height:1.1rem; width:1.1rem; }
+  .studio-link { display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+    flex-wrap:wrap; margin-bottom:1rem; font-size:.92em; }
+  .heading h1 { margin-inline-end:auto; }
+  .canvas button { width:100%; display:block; border:0; background:transparent; color:inherit;
+    padding:.6rem; border-radius:var(--cui-radius); overflow-wrap:anywhere; cursor:pointer; }
   .canvas {
-    background: var(--cui-muted);
+    background: var(--cui-surface);
     padding: 1rem;
     border-radius: var(--cui-radius);
     overflow-wrap: anywhere;
-    margin-top: 1rem;
+    min-height:12rem;
   }
+  @media (max-width: 650px) { .command-label { display:none; } .heading { gap:.35rem; } }
   @media (max-width: 820px) {
     .layout {
       display: block;
     }
     aside {
-      padding: 1rem;
-      border: 0;
+      padding: .4rem .65rem;
+      border-bottom: 1px solid var(--cui-border);
     }
     aside p,
     aside small {
       display: none;
     }
     header {
-      margin-bottom: 1rem;
+      display: none;
     }
+    .heading { margin-bottom: .5rem; }
     nav {
       display: flex;
-      flex-wrap: wrap;
+      overflow-x: auto;
+      padding: 5px;
+      gap: .15rem;
     }
     nav button {
       padding: 0.42rem 0.48rem;
       font-size: 0.9rem;
     }
-    nav svg {
+    nav .glyph {
       display: none;
     }
   }
